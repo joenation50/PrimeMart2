@@ -21,13 +21,13 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
     const priceText = `₦${listing.price.toLocaleString()}`;
     const image = listing.images?.[0] || '';
     
-    // FIX: Handle array/object return from Supabase join
+    // FIX: Handles if Supabase returns the user as an array or an object
     const userData = Array.isArray(listing.users) ? listing.users[0] : listing.users;
     const seller = userData?.name || 'PrimeMart';
     
     const link = `primemartapp.name.ng/listing/${params.id}`;
-
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://primemartapp.name.ng';
+    
     const ogImageUrl = `${baseUrl}/api/og?title=${encodeURIComponent(title)}&subtitle=${encodeURIComponent(priceText)}&image=${encodeURIComponent(image)}&link=${encodeURIComponent(link)}`;
 
     return {

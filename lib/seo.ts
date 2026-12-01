@@ -4,13 +4,15 @@ import { SITE_NAME, SITE_TAGLINE } from './constants';
 import { env } from './env';
 
 export function baseMetadata(): Metadata {
+  const baseUrl = env.siteUrl || 'https://primemartapp.name.ng';
+  
   return {
-    metadataBase: new URL(env.siteUrl),
+    metadataBase: new URL(baseUrl),
     title: {
       default: `${SITE_NAME} — ${SITE_TAGLINE}`,
       template: `%s · ${SITE_NAME}`,
     },
-    description: 'Verified sellers across Nigeria. Free to browse. ₦5,000/year to sell on PrimeMart.',
+    description: 'A premium marketplace for verified vendors in Nigeria. Shop, chat on WhatsApp, and buy with confidence.',
     icons: {
       icon: '/favicon.ico',
       apple: '/apple-touch-icon.png',
@@ -18,10 +20,12 @@ export function baseMetadata(): Metadata {
     openGraph: {
       siteName: SITE_NAME,
       type: 'website',
-      images: ['/og-default.png'],
+      // Use the dynamic generator for the homepage default image
+      images: [{ url: `${baseUrl}/api/og?title=PrimeMart&subtitle=Shop at its prime`, width: 1200, height: 630 }],
     },
     twitter: {
       card: 'summary_large_image',
+      images: [`${baseUrl}/api/og?title=PrimeMart&subtitle=Shop at its prime`],
     },
   };
 }
@@ -32,24 +36,37 @@ export function listingMetadata(listing: {
   currency: string;
   images: string[];
 }): Metadata {
+  const baseUrl = env.siteUrl || 'https://primemartapp.name.ng';
+  const priceText = `₦${listing.price.toLocaleString()}`;
+  const image = listing.images?.[0] || '';
+  const link = `${baseUrl}/marketplace`; // Fallback link
+  
+  const ogImageUrl = `${baseUrl}/api/og?title=${encodeURIComponent(listing.title)}&subtitle=${encodeURIComponent(priceText)}&image=${encodeURIComponent(image)}&link=${encodeURIComponent(link)}`;
+
   return {
-    title: `${listing.title} · ${listing.price}`,
+    title: `${listing.title} · ${priceText}`,
     description: `Buy ${listing.title} on ${SITE_NAME}.`,
     openGraph: {
       title: listing.title,
-      description: `Buy ${listing.title} on ${SITE_NAME}.`,
-      images: listing.images.slice(0, 1),
+      description: `Buy ${listing.title} for ${priceText} on ${SITE_NAME}.`,
+      images: [{ url: ogImageUrl, width: 1200, height: 630 }],
     },
   };
 }
 
-export function sellerMetadata(seller: { business_name: string;bio ? : string | null }): Metadata {
+export function sellerMetadata(seller: { business_name: string; bio?: string | null }): Metadata {
+  const baseUrl = env.siteUrl || 'https://primemartapp.name.ng';
+  const bio = seller.bio || `${seller.business_name} on ${SITE_NAME}`;
+  
+  const ogImageUrl = `${baseUrl}/api/og?title=${encodeURIComponent(seller.business_name)}&subtitle=${encodeURIComponent(bio)}`;
+
   return {
     title: seller.business_name,
-    description: seller.bio || `${seller.business_name} on ${SITE_NAME}`,
+    description: bio,
     openGraph: {
       title: seller.business_name,
-      description: seller.bio || `${seller.business_name} on ${SITE_NAME}`,
+      description: bio,
+      images: [{ url: ogImageUrl, width: 1200, height: 630 }],
     },
   };
 }
