@@ -33,15 +33,18 @@ export async function generateMetadata({ params }: { params: { slug: string } })
     const logo = profile?.logo_url || '';
     const storeLink = `primemartapp.name.ng/store/${store.store_slug || store.seller_code}`;
 
-    const ogImageUrl = `/api/og?title=${encodeURIComponent(storeName)}&subtitle=${encodeURIComponent(bio)}&image=${encodeURIComponent(logo)}&link=${encodeURIComponent(storeLink)}`;
+    // FORCE ABSOLUTE URL FOR WHATSAPP
+    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://primemartapp.name.ng';
+    const ogImageUrl = `${baseUrl}/api/og?title=${encodeURIComponent(storeName)}&subtitle=${encodeURIComponent(bio)}&image=${encodeURIComponent(logo)}&link=${encodeURIComponent(storeLink)}`;
 
     return {
+      metadataBase: new URL(baseUrl),
       title: `${storeName} | PrimeMart`,
       description: bio,
       openGraph: {
         title: storeName,
         description: bio,
-        images: [{ url: ogImageUrl, width: 1200, height: 630 }],
+        images: [{ url: ogImageUrl, width: 1200, height: 630, alt: storeName }],
       },
       twitter: {
         card: 'summary_large_image',

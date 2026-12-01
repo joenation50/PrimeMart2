@@ -20,7 +20,11 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
     const title = listing.title;
     const priceText = `₦${listing.price.toLocaleString()}`;
     const image = listing.images?.[0] || '';
-    const seller = listing.users?.name || 'PrimeMart';
+    
+    // FIX: Handle array/object return from Supabase join
+    const userData = Array.isArray(listing.users) ? listing.users[0] : listing.users;
+    const seller = userData?.name || 'PrimeMart';
+    
     const link = `primemartapp.name.ng/listing/${params.id}`;
 
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://primemartapp.name.ng';
