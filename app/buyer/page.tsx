@@ -28,24 +28,25 @@ export default function BuyerDashboardPage() {
         return;
       }
 
-      // 1. Fetch User Profile
+      // 1. Fetch User Profile (Removed avatar_url to prevent crashes if it doesn't exist)
       const { data: userData } = await supabase
         .from('users')
-        .select('name, role, verification_level, avatar_url')
+        .select('name, role, verification_level')
         .eq('id', user.id)
         .single();
 
-      if (userData?.role === 'seller') {
+      if (userData?.role === 'seller' || userData?.role === 'admin') {
         router.replace('/seller');
         return;
       }
 
       setProfile(userData);
 
-      // 2. Fetch Stats (Favorites & Unread Notifications) in parallel
+      // 2. Fetch Stats (Favorites & Unread Notifications)
+      // FIXED: Changed 'read_at' to 'is_read' to match your database
       const [favRes, notifRes] = await Promise.all([
         supabase.from('favorites').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
-        supabase.from('notifications').select('*', { count: 'exact', head: true }).eq('user_id', user.id).is('read_at', null)
+        supabase.from('notifications').select('*', { count: 'exact', head: true }).eq('user_id', user.id).eq('is_read', false)
       ]);
 
       setStats({
@@ -53,10 +54,10 @@ export default function BuyerDashboardPage() {
         unread: notifRes.count || 0
       });
 
-      // 3. Fetch Recent Listings for Recommendations
+      // 3. Fetch Recent Listings (FIXED: Joined seller_profiles through users)
       const { data: listings } = await supabase
         .from('listings')
-        .select(`*, users(name, verification_level), seller_profiles(business_name)`)
+        .select(`*, users(name, verification_level, seller_profiles(business_name))`)
         .eq('status', 'active')
         .order('created_at', { ascending: false })
         .limit(4);
@@ -84,12 +85,8 @@ export default function BuyerDashboardPage() {
       {/* HEADER */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
         <div className="flex items-center gap-4">
-          <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-primary text-2xl font-bold text-primary-foreground overflow-hidden">
-            {profile?.avatar_url ? (
-              <Image src={profile.avatar_url} alt="Avatar" fill className="object-cover" />
-            ) : (
-              initial
-            )}
+          <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-primary text-2xl font-bold text-primary-foreground overflow-hidden shadow-md">
+            {initial}
           </div>
           <div>
             <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
@@ -101,7 +98,7 @@ export default function BuyerDashboardPage() {
         </div>
         <Link 
           href="/marketplace"
-          className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition-colors"
+          className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-bold text-primary-foreground hover:bg-primary/90 transition-all shadow-sm"
         >
           <Search className="h-4 w-4" /> Browse Marketplace
         </Link>
@@ -110,7 +107,7 @@ export default function BuyerDashboardPage() {
       <div className="grid md:grid-cols-3 gap-6 mb-12">
         
         {/* QUICK STATS */}
-        <Link href="/buyer/favorites" className="glass-card rounded-3xl p-6 hover:bg-secondary/50 transition-colors group">
+        <Link href="/buyer/favorites" className="glass-card rounded-3xl p-6 hover:bg-secondary/50 transition-colors group border border-border shadow-sm">
           <div className="flex items-center justify-between mb-4">
             <div className="p-3 bg-red-500/10 rounded-2xl text-red-500">
               <Heart className="h-6 w-6" />
@@ -121,7 +118,7 @@ export default function BuyerDashboardPage() {
           <p className="text-sm font-medium text-muted-foreground">Saved Items</p>
         </Link>
 
-        <Link href="/buyer/notifications" className="glass-card rounded-3xl p-6 hover:bg-secondary/50 transition-colors group">
+        <Link href="/buyer/notifications" className="glass-card rounded-3xl p-6 hover:bg-secondary/50 transition-colors group border border-border shadow-sm">
           <div className="flex items-center justify-between mb-4">
             <div className="p-3 bg-blue-500/10 rounded-2xl text-blue-500 relative">
               <Bell className="h-6 w-6" />
@@ -137,7 +134,7 @@ export default function BuyerDashboardPage() {
           <p className="text-sm font-medium text-muted-foreground">Unread Messages</p>
         </Link>
 
-        <Link href="/buyer/account" className="glass-card rounded-3xl p-6 hover:bg-secondary/50 transition-colors group">
+        <Link href="/buyer/account" className="glass-card rounded-3xl p-6 hover:bg-secondary/50 transition-colors group border border-border shadow-sm">
           <div className="flex items-center justify-between mb-4">
             <div className="p-3 bg-primary/10 rounded-2xl text-primary">
               <User className="h-6 w-6" />
@@ -150,7 +147,7 @@ export default function BuyerDashboardPage() {
       </div>
 
       {/* UPGRADE BANNER */}
-      <div className="mb-12 relative overflow-hidden rounded-3xl bg-gradient-to-r from-primary/20 to-blue-600/20 border border-primary/20 p-8 sm:p-10 flex flex-col sm:flex-row items-center justify-between gap-6">
+      <div className="mb-12 relative overflow-hidden rounded-3xl bg-gradient-to-r from-primary/20 to-blue-600/20 border border-primary/20 p-8 sm:p-10 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-sm">
         <div className="relative z-10 text-center sm:text-left">
           <h2 className="text-2xl font-bold text-foreground mb-2 flex items-center justify-center sm:justify-start gap-2">
             <Store className="h-6 w-6 text-primary" /> Start Selling Today
@@ -158,8 +155,8 @@ export default function BuyerDashboardPage() {
           <p className="text-muted-foreground max-w-md">Join thousands of sellers on PrimeMart. Create your own store, add products, and reach buyers instantly.</p>
         </div>
         <Link 
-          href="/buyer/upgrade" 
-          className="relative z-10 shrink-0 flex items-center justify-center gap-2 rounded-full bg-foreground text-background px-8 py-3 text-sm font-bold hover:scale-105 transition-transform"
+          href="/seller/paywall" // FIXED: Changed from /buyer/upgrade to the actual paywall
+          className="relative z-10 shrink-0 flex items-center justify-center gap-2 rounded-full bg-foreground text-background px-8 py-3 text-sm font-bold hover:scale-105 transition-transform shadow-md"
         >
           Become a Seller <ArrowRight className="h-4 w-4" />
         </Link>
@@ -175,7 +172,7 @@ export default function BuyerDashboardPage() {
         </div>
         
         {recentListings.length === 0 ? (
-          <div className="glass-card rounded-3xl p-12 text-center text-muted-foreground">
+          <div className="glass-card rounded-3xl p-12 text-center text-muted-foreground border border-border">
             No listings available right now. Check back later!
           </div>
         ) : (
