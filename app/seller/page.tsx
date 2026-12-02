@@ -20,13 +20,17 @@ export default function SellerDashboardPage() {
       const { data: profileData } = await supabase.from('users').select('*').eq('id', user.id).single();
       
       if (!profileData) { window.location.href = '/login'; return; }
+
+      // --- BAN CHECK ---
+      if (profileData.account_status === 'banned') {
+        await supabase.auth.signOut();
+        window.location.href = '/banned';
+        return;
+      }
       
-      // Redirect buyers and admins
       if (profileData.role === 'buyer') { window.location.href = '/buyer'; return; }
       if (profileData.role === 'admin') { window.location.href = '/admin'; return; }
 
-      // FIXED: Only kick them out if they are completely UNPAID. 
-      // If they are 'pending', they are allowed to see the dashboard.
       if (profileData.seller_status === 'unpaid') {
         window.location.href = '/seller/paywall'; return;
       }

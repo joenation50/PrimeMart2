@@ -2,13 +2,22 @@
 
 import { useEffect, useState } from 'react';
 import { createBrowserSupabase } from '@/lib/supabase-browser';
-import { Store, Loader2, CheckCircle2, UploadCloud, AlertCircle } from 'lucide-react';
+import { Store, Loader2, CheckCircle2, UploadCloud, AlertCircle, Palette } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 
 const FALLBACK_CATEGORIES = [
   'Fashion', 'Electronics', 'Gadgets', 'Home', 'Services', 
   'Vehicles', 'Transport', 'Food', 'Beauty', 'Health', 'Tutorials', 'Others'
+];
+
+const PRESET_COLORS = [
+  { name: 'Prime Green', hex: '#22c55e' },
+  { name: 'Ocean Blue', hex: '#3b82f6' },
+  { name: 'Royal Purple', hex: '#a855f7' },
+  { name: 'Sunset Orange', hex: '#f97316' },
+  { name: 'Rose Red', hex: '#ef4444' },
+  { name: 'Midnight Black', hex: '#18181b' },
 ];
 
 export default function AdminStoreSettings() {
@@ -27,7 +36,8 @@ export default function AdminStoreSettings() {
     based_city: '',
     based_country: 'NG',
     logo_url: '',
-    categories: [] as string[]
+    categories: [] as string[],
+    theme_color: '#22c55e'
   });
 
   useEffect(() => {
@@ -52,7 +62,8 @@ export default function AdminStoreSettings() {
           based_city: seller.based_city || 'Lagos',
           based_country: seller.based_country || 'NG',
           logo_url: seller.logo_url || '',
-          categories: seller.categories || []
+          categories: seller.categories || [],
+          theme_color: seller.theme_color || '#22c55e'
         });
       }
       setLoading(false);
@@ -124,7 +135,8 @@ export default function AdminStoreSettings() {
         based_city: profile.based_city,
         based_country: profile.based_country,
         logo_url: profile.logo_url,
-        categories: profile.categories
+        categories: profile.categories,
+        theme_color: profile.theme_color
       }, { onConflict: 'user_id' });
 
       if (error) throw new Error(error.message);
@@ -163,7 +175,10 @@ export default function AdminStoreSettings() {
       <form onSubmit={handleSave} className="glass-card rounded-2xl p-6 md:p-8 space-y-6">
         
         <div className="flex items-center gap-6">
-          <div className="relative h-24 w-24 overflow-hidden rounded-full bg-secondary flex items-center justify-center border border-border">
+          <div 
+            className="relative h-24 w-24 overflow-hidden rounded-full bg-secondary flex items-center justify-center border-2"
+            style={{ borderColor: `${profile.theme_color}50` }}
+          >
             {profile.logo_url ? (
               <Image src={profile.logo_url} alt="Logo" fill className="object-cover" />
             ) : (
@@ -194,6 +209,28 @@ export default function AdminStoreSettings() {
         <div>
           <label className="mb-2 block text-sm font-bold uppercase tracking-wide text-foreground">Bio / Description</label>
           <textarea rows={4} value={profile.bio} onChange={e => setProfile({...profile, bio: e.target.value})} className="w-full rounded-xl border border-border bg-background/50 px-4 py-3 text-sm outline-none focus:border-primary resize-none" placeholder="Tell buyers about your official store..." />
+        </div>
+
+        <div className="border-t border-border pt-6">
+          <label className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-foreground">
+            <Palette className="h-4 w-4 text-primary" /> Store Theme Color
+          </label>
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
+            {PRESET_COLORS.map(c => (
+              <button
+                key={c.hex}
+                type="button"
+                onClick={() => setProfile({...profile, theme_color: c.hex})}
+                className={cn(
+                  "flex flex-col items-center justify-center p-2 rounded-xl border transition-all",
+                  profile.theme_color === c.hex ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "border-border hover:border-primary/50"
+                )}
+              >
+                <div className="h-6 w-6 rounded-full mb-1 shadow-sm" style={{ backgroundColor: c.hex }} />
+                <span className="text-[9px] font-bold text-muted-foreground">{c.name}</span>
+              </button>
+            ))}
+          </div>
         </div>
 
         <div>

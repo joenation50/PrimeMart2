@@ -2,216 +2,193 @@
 
 import { useEffect, useState } from 'react';
 import { createBrowserSupabase } from '@/lib/supabase-browser';
-import { Settings, Loader2, CheckCircle2, ArrowLeft, Upload, Store, AlertCircle, ExternalLink } from 'lucide-react';
-import Link from 'next/link';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { 
+  Loader2, Palette, Check, Save, Store, 
+  ArrowLeft, AlertCircle, CheckCircle2 
+} from 'lucide-react';
+import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
-// Fallback categories so the UI never breaks
-const FALLBACK_CATEGORIES = [
-  'Fashion', 'Electronics', 'Gadgets', 'Home', 'Services', 
-  'Vehicles', 'Transport', 'Food', 'Beauty', 'Health', 'Tutorials', 'Others'
+const PRESET_COLORS = [
+  { name: 'Prime Green', hex: '#22c55e' },
+  { name: 'Ocean Blue', hex: '#3b82f6' },
+  { name: 'Royal Purple', hex: '#a855f7' },
+  { name: 'Sunset Orange', hex: '#f97316' },
+  { name: 'Rose Red', hex: '#ef4444' },
+  { name: 'Midnight Black', hex: '#18181b' },
+  { name: 'Golden Yellow', hex: '#eab308' },
+  { name: 'Teal', hex: '#14b8a6' },
 ];
 
 export default function SellerSettingsPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
-  
-  const [dbCategories, setDbCategories] = useState<string[]>(FALLBACK_CATEGORIES);
-
-  const [profile, setProfile] = useState({ 
-    business_name: '', 
-    whatsapp: '',
-    logo_url: '',
-    store_slug: '',
-    bio: '',
-    based_city: '',
-    categories: [] as string[]
-  });
+  const [profile, setProfile] = useState<any>(null);
+  const [themeColor, setThemeColor] = useState('#22c55e');
+  const [message, setMessage] = useState({ type: '', text: '' });
 
   useEffect(() => {
     async function loadProfile() {
       const supabase = createBrowserSupabase();
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
 
-      const { data: cats } = await supabase.from('categories').select('name').eq('active', true);
-      if (cats && cats.length > 0) {
-        setDbCategories(cats.map(c => c.name));
-      }
-
-      const { data: seller } = await supabase.from('seller_profiles').select('*').eq('user_id', user.id).maybeSingle();
-      const { data: userData } = await supabase.from('users').select('phone, store_slug').eq('id', user.id).single();
-
-      setProfile({ 
-        business_name: seller?.business_name || '', 
-        whatsapp: userData?.phone || '',
-        logo_url: seller?.logo_url || '',
-        store_slug: userData?.store_slug || '',
-        bio: seller?.bio || '',
-        based_city: seller?.based_city || '',
-        categories: seller?.categories || []
-      });
-      setLoading(false);
-    }
-    loadProfile();
-  }, []);
-
-  function toggleCategory(catName: string) {
-    setProfile(prev => {
-      const isSelected = prev.categories.includes(catName);
-      if (isSelected) return { ...prev, categories: prev.categories.filter(c => c !== catName) };
-      if (prev.categories.length >= 5) return prev; // max 5
-      return { ...prev, categories: [...prev.categories, catName] };
-    });
-  }
-
-  async function handleLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setUploading(true);
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('upload_preset', 'primemart_preset'); 
-
-    try {
-      const res = await fetch(`https://api.cloudinary.com/v1_1/za4q8nqh/image/upload`, { method: 'POST', body: formData });
-      const data = await res.json();
-      if (data.secure_url) setProfile(prev => ({ ...prev, logo_url: data.secure_url }));
-    } catch (err) {
-      setErrorMsg('Failed to upload image.');
-    } finally {
-      setUploading(false);
-    }
-  }
-
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
-    if (saving) return; // Prevent double clicks
-    
-    setSaving(true);
-    setSuccess(false);
-    setErrorMsg('');
-    
-    try {
-      const supabase = createBrowserSupabase();
-      const { data: { user } } = await supabase.auth.getUser();
-      
       if (!user) {
-        setErrorMsg("You must be logged in to save.");
+        router.replace('/login');
         return;
       }
 
-      const baseSlug = profile.business_name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-      const { data: existing } = await supabase.from('users').select('id').eq('store_slug', baseSlug).neq('id', user.id).maybeSingle();
-      const finalSlug = existing ? `${baseSlug}-${Math.floor(Math.random() * 1000)}` : baseSlug;
+      const { data } = await supabase
+        .from('seller_profiles')
+        .select('business_name, theme_color')
+        .eq('user_id', user.id)
+        .single();
 
-      // 1. Update Seller Profile
-      const { error: profileError } = await supabase.from('seller_profiles').upsert({ 
-        user_id: user.id,
-        business_name: profile.business_name,
-        logo_url: profile.logo_url,
-        bio: profile.bio,
-        based_city: profile.based_city,
-        based_country: 'NG',
-        categories: profile.categories
-      }, { onConflict: 'user_id' });
-
-      if (profileError) throw new Error(profileError.message);
-
-      // 2. Update User (Phone & Slug)
-      const { error: userError } = await supabase.from('users').update({ 
-        phone: profile.whatsapp, 
-        store_slug: finalSlug 
-      }).eq('id', user.id);
-      
-      if (userError) throw new Error(userError.message);
-
-      setProfile(prev => ({ ...prev, store_slug: finalSlug }));
-      setSuccess(true);
-      router.refresh(); 
-      
-    } catch (err: any) {
-      // THIS WILL CATCH THE ERROR AND STOP THE LOADING SPINNER
-      setErrorMsg(err.message || "Something went wrong. Please try again.");
-    } finally {
-      setSaving(false);
+      if (data) {
+        setProfile(data);
+        setThemeColor(data.theme_color || '#22c55e');
+      }
+      setLoading(false);
     }
+    loadProfile();
+  }, [router]);
+
+  async function handleSave() {
+    setSaving(true);
+    setMessage({ type: '', text: '' });
+    
+    const supabase = createBrowserSupabase();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) return;
+
+    const { error } = await supabase
+      .from('seller_profiles')
+      .update({ theme_color: themeColor })
+      .eq('user_id', user.id);
+
+    if (error) {
+      setMessage({ type: 'error', text: error.message });
+    } else {
+      setMessage({ type: 'success', text: 'Store theme updated successfully!' });
+      setTimeout(() => setMessage({ type: '', text: '' }), 3000);
+    }
+    setSaving(false);
   }
 
-  if (loading) return <div className="flex min-h-screen items-center justify-center bg-background"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+  if (loading) {
+    return <div className="flex min-h-screen items-center justify-center bg-background"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+  }
 
   return (
-    <div className="container mx-auto max-w-2xl px-4 py-8 pb-32">
-      <Link href="/seller" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-8"><ArrowLeft className="h-4 w-4" /> Back to Dashboard</Link>
-      <h1 className="text-3xl font-bold text-foreground mb-8 flex items-center gap-3"><Settings className="h-8 w-8 text-primary" /> Store Settings</h1>
-      
-      {success && <div className="mb-6 flex items-center gap-2 rounded-xl bg-green-500/10 p-4 text-green-500"><CheckCircle2 className="h-5 w-5" /> Settings saved!</div>}
-      {errorMsg && <div className="mb-6 flex items-center gap-2 rounded-xl bg-red-500/10 p-4 text-red-500"><AlertCircle className="h-5 w-5" /> {errorMsg}</div>}
+    <div className="min-h-screen bg-background pb-32">
+      <header className="sticky top-0 z-50 flex items-center justify-between bg-background/90 px-4 py-4 backdrop-blur-md border-b border-border/50">
+        <div className="flex items-center gap-3">
+          <Link href="/seller" className="p-2 rounded-full hover:bg-secondary transition-colors">
+            <ArrowLeft className="h-5 w-5 text-foreground" />
+          </Link>
+          <h1 className="text-xl font-bold text-foreground">Store Settings</h1>
+        </div>
+        <button 
+          onClick={handleSave} 
+          disabled={saving}
+          className="flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-bold text-primary-foreground hover:bg-primary/90 transition-all shadow-sm disabled:opacity-50"
+        >
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+          Save
+        </button>
+      </header>
 
-      <form onSubmit={handleSave} className="glass-card rounded-3xl p-8 space-y-6">
-        
-        <div className="flex flex-col items-center gap-4 mb-6">
-          <div className="relative h-28 w-28 rounded-full border-4 border-background shadow-xl flex items-center justify-center overflow-hidden bg-secondary">
-            {profile.logo_url ? <Image src={profile.logo_url} alt="Logo" fill className="object-cover" /> : <Store className="h-10 w-10 text-muted-foreground" />}
-            {uploading && <div className="absolute inset-0 bg-black/50 flex items-center justify-center"><Loader2 className="h-6 w-6 text-white animate-spin" /></div>}
+      <div className="max-w-2xl mx-auto px-4 mt-8 space-y-8">
+        {message.text && (
+          <div className={cn(
+            "flex items-center gap-2 rounded-xl p-4 border",
+            message.type === 'error' ? "bg-red-500/10 border-red-500/20 text-red-500" : "bg-green-500/10 border-green-500/20 text-green-500"
+          )}>
+            {message.type === 'error' ? <AlertCircle className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
+            <p className="text-sm font-medium">{message.text}</p>
           </div>
-          <label className="cursor-pointer text-sm font-medium text-primary hover:underline flex items-center gap-2">
-            <Upload className="h-4 w-4" /> Change Logo
-            <input type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} disabled={uploading} />
-          </label>
-        </div>
+        )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="mb-2 block text-sm font-bold uppercase tracking-wide text-foreground">Business Name</label>
-            <input required value={profile.business_name} onChange={e => setProfile({...profile, business_name: e.target.value})} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary" />
+        <div className="rounded-3xl bg-card border border-border p-6 shadow-sm">
+          <div className="flex items-center gap-2 mb-2">
+            <Palette className="h-5 w-5 text-primary" />
+            <h2 className="text-lg font-bold text-foreground">Store Theme Color</h2>
           </div>
-          <div>
-            <label className="mb-2 block text-sm font-bold uppercase tracking-wide text-foreground">WhatsApp</label>
-            <input required value={profile.whatsapp} onChange={e => setProfile({...profile, whatsapp: e.target.value})} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary" />
-          </div>
-        </div>
+          <p className="text-sm text-muted-foreground mb-6">
+            Choose a color that matches your brand. This color will be used for your "Message Store" button, profile ring, and background glow.
+          </p>
 
-        <div>
-          <label className="mb-2 block text-sm font-bold uppercase tracking-wide text-foreground">Location</label>
-          <input required value={profile.based_city} onChange={e => setProfile({...profile, based_city: e.target.value})} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary" placeholder="e.g. Alpha Hostel" />
-        </div>
-
-        <div>
-          <label className="mb-2 block text-sm font-bold uppercase tracking-wide text-foreground">Bio / Description</label>
-          <textarea required rows={3} value={profile.bio} onChange={e => setProfile({...profile, bio: e.target.value})} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary resize-none" />
-        </div>
-
-        <div>
-          <label className="mb-2 block text-sm font-bold uppercase tracking-wide text-foreground">Categories (Max 5)</label>
-          <div className="flex flex-wrap gap-2">
-            {dbCategories.map(cat => (
+          <div className="grid grid-cols-4 gap-4 mb-8">
+            {PRESET_COLORS.map((color) => (
               <button
-                key={cat}
-                type="button"
-                onClick={() => toggleCategory(cat)}
+                key={color.hex}
+                onClick={() => setThemeColor(color.hex)}
                 className={cn(
-                  "rounded-full px-4 py-1.5 text-xs font-semibold transition-colors border",
-                  profile.categories.includes(cat) ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground border-border hover:bg-secondary"
+                  "group relative flex flex-col items-center justify-center p-3 rounded-2xl border transition-all",
+                  themeColor === color.hex ? "border-primary bg-primary/5" : "border-border hover:border-primary/30 bg-secondary/50"
                 )}
               >
-                {cat}
+                <div 
+                  className="h-10 w-10 rounded-full shadow-sm mb-2 transition-transform group-hover:scale-110"
+                  style={{ backgroundColor: color.hex }}
+                />
+                <span className="text-[10px] font-bold text-muted-foreground">{color.name}</span>
+                {themeColor === color.hex && (
+                  <div className="absolute top-2 right-2 bg-primary text-primary-foreground rounded-full p-0.5">
+                    <Check className="h-3 w-3" />
+                  </div>
+                )}
               </button>
             ))}
           </div>
+
+          <div className="border-t border-border pt-6">
+            <label className="text-sm font-bold text-foreground block mb-3">Or pick a custom color:</label>
+            <div className="flex items-center gap-4">
+              <input 
+                type="color" 
+                value={themeColor}
+                onChange={(e) => setThemeColor(e.target.value)}
+                className="h-14 w-14 rounded-xl cursor-pointer bg-transparent border-0 p-0"
+                style={{ appearance: 'none' }}
+              />
+              <div className="flex-1">
+                <input 
+                  type="text" 
+                  value={themeColor}
+                  onChange={(e) => setThemeColor(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground uppercase font-mono focus:outline-none focus:border-primary/50"
+                  placeholder="#22c55e"
+                />
+              </div>
+            </div>
+          </div>
         </div>
 
-        <button type="submit" disabled={saving || uploading} className="w-full rounded-xl bg-primary py-3.5 text-sm font-semibold text-primary-foreground disabled:opacity-50 flex justify-center items-center gap-2">
-          {saving ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving...</> : 'Save Settings'}
-        </button>
-      </form>
+        <div className="rounded-3xl bg-card border border-border p-6 shadow-sm text-center">
+          <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-widest mb-6">Live Preview</h3>
+          
+          <div 
+            className="mx-auto mb-4 h-24 w-24 rounded-full border-4 border-background shadow-lg flex items-center justify-center"
+            style={{ boxShadow: `0 0 0 4px ${themeColor}40` }}
+          >
+            <span className="text-3xl font-black" style={{ color: themeColor }}>
+              {profile?.business_name?.charAt(0) || 'S'}
+            </span>
+          </div>
+          
+          <h4 className="text-xl font-extrabold text-foreground mb-4">{profile?.business_name || 'Your Store'}</h4>
+          
+          <button 
+            className="w-full max-w-xs mx-auto flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold text-white shadow-lg pointer-events-none"
+            style={{ backgroundColor: themeColor, boxShadow: `0 10px 25px -5px ${themeColor}50` }}
+          >
+            Message Store
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

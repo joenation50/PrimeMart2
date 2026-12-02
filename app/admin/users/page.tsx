@@ -6,7 +6,7 @@ import {
   Loader2, Store, Search, User, Mail, Phone, MapPin, 
   ShieldCheck, Calendar, Clock, Star, AlertTriangle, 
   CreditCard, CheckCircle2, X, Globe, ShieldAlert,
-  ExternalLink, Shield, UserMinus
+  ExternalLink, Shield, UserMinus, Palette, Package
 } from 'lucide-react';
 import { formatDate } from '@/lib/format';
 import Link from 'next/link';
@@ -32,7 +32,7 @@ export default function AdminUsersPage() {
       .from('users')
       .select(`
         *, 
-        seller_profiles(business_name, logo_url),
+        seller_profiles(business_name, logo_url, theme_color),
         listings(id, title, category)
       `)
       .order('created_at', { ascending: false });
@@ -46,7 +46,6 @@ export default function AdminUsersPage() {
     setLoading(false);
   }
 
-  // --- ACTIONS ---
   async function makeSeller(userId: string) {
     if (!confirm('Manually upgrade this user to an active seller for 1 year?')) return;
     setActionLoading(userId);
@@ -118,7 +117,20 @@ export default function AdminUsersPage() {
     setActionLoading(null);
   }
 
-  // --- UNIVERSAL SEARCH LOGIC ---
+  async function upgradeListingLimit(userId: string, currentLimit: number) {
+    const newLimit = prompt("Enter new listing limit for this seller:", (currentLimit || 20).toString());
+    if (!newLimit || isNaN(Number(newLimit))) return;
+    
+    setActionLoading(userId);
+    const supabase = createBrowserSupabase();
+    
+    await supabase.from('users').update({ listing_limit: Number(newLimit) }).eq('id', userId);
+    
+    await fetchUsers();
+    if (selectedUser) setSelectedUser({ ...selectedUser, listing_limit: Number(newLimit) });
+    setActionLoading(null);
+  }
+
   const filteredUsers = users.filter((u) => {
     const q = searchQuery.toLowerCase();
     
@@ -181,13 +193,13 @@ export default function AdminUsersPage() {
             </thead>
             <tbody className="divide-y divide-border">
               {filteredUsers.map((u) => {
-                // FIXED: Only look for logo_url from the seller_profiles table
                 const avatar = u.seller_profiles?.logo_url;
+                const themeColor = u.seller_profiles?.theme_color || '#22c55e';
                 
                 return (
                   <tr key={u.id} className="hover:bg-secondary/20 cursor-pointer" onClick={() => setSelectedUser(u)}>
                     <td className="px-6 py-4 flex items-center gap-3">
-                      <div className="relative h-10 w-10 shrink-0 rounded-full bg-secondary flex items-center justify-center overflow-hidden">
+                      <div className="relative h-10 w-10 shrink-0 rounded-full bg-secondary flex items-center justify-center overflow-hidden border-2" style={{ borderColor: `${themeColor}40` }}>
                          {avatar ? (
                            <Image src={avatar} alt="Avatar" fill className="object-cover" />
                          ) : (
@@ -196,6 +208,7 @@ export default function AdminUsersPage() {
                       </div>
                       <div>
                         <p className="font-medium text-foreground flex items-center gap-1">
+                          <span className="h-2.5 w-2.5 rounded-full inline-block" style={{ backgroundColor: themeColor }} title="Theme Color" />
                           {u.name}
                           {u.verification_level === 'verified' && <ShieldCheck className="h-3 w-3 text-primary" />}
                         </p>
@@ -236,7 +249,6 @@ export default function AdminUsersPage() {
         </div>
       </div>
 
-      {/* FULL USER PROFILE MODAL */}
       {selectedUser && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={() => setSelectedUser(null)}>
           <div 
@@ -245,7 +257,10 @@ export default function AdminUsersPage() {
           >
             <div className="flex justify-between items-start mb-6 border-b border-border pb-6">
               <div className="flex items-center gap-4">
-                <div className="relative h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center text-2xl font-bold text-primary overflow-hidden border-2 border-primary/20">
+                <div 
+                  className="relative h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center text-2xl font-bold text-primary overflow-hidden border-2"
+                  style={{ borderColor: `${selectedUser.seller_profiles?.theme_color || '#22c55e'}50` }}
+                >
                   {selectedUser.seller_profiles?.logo_url ? (
                     <Image src={selectedUser.seller_profiles.logo_url} alt="Avatar" fill className="object-cover" />
                   ) : (
@@ -288,6 +303,14 @@ export default function AdminUsersPage() {
                   <>
                     <div className="flex items-center gap-3"><Calendar className="h-4 w-4 text-muted-foreground" /> <span className="capitalize">Seller Status: {selectedUser.seller_status}</span></div>
                     <div className="flex items-center gap-3"><Calendar className="h-4 w-4 text-muted-foreground" /> <span>Expires: {selectedUser.seller_expires_at ? formatDate(selectedUser.seller_expires_at) : '—'}</span></div>
+                    <div className="flex items-center gap-3">
+                      <Palette className="h-4 w-4 text-muted-foreground" /> 
+                      <span>Theme: <span className="font-mono text-xs uppercase" style={{ color: selectedUser.seller_profiles?.theme_color || '#22c55e' }}>{selectedUser.seller_profiles?.theme_color || '#22c55e'}</span></span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <Package className="h-4 w-4 text-muted-foreground" /> 
+                      <span>Limit: {selectedUser.listing_limit || 20} Listings</span>
+                    </div>
                   </>
                 )}
               </div>
@@ -333,9 +356,14 @@ export default function AdminUsersPage() {
                 )}
 
                 {selectedUser.role === 'seller' && (
-                  <button onClick={() => extendSubscription(selectedUser.id, selectedUser.seller_expires_at)} disabled={actionLoading === selectedUser.id} className="flex-1 rounded-xl border border-border py-3 text-sm font-semibold hover:bg-secondary flex items-center justify-center gap-2">
-                    {actionLoading === selectedUser.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} +1 Year Subscription
-                  </button>
+                  <>
+                    <button onClick={() => extendSubscription(selectedUser.id, selectedUser.seller_expires_at)} disabled={actionLoading === selectedUser.id} className="flex-1 rounded-xl border border-border py-3 text-sm font-semibold hover:bg-secondary flex items-center justify-center gap-2">
+                      {actionLoading === selectedUser.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} +1 Year
+                    </button>
+                    <button onClick={() => upgradeListingLimit(selectedUser.id, selectedUser.listing_limit)} disabled={actionLoading === selectedUser.id} className="flex-1 rounded-xl border border-blue-500 text-blue-500 hover:bg-blue-500/10 py-3 text-sm font-semibold flex items-center justify-center gap-2">
+                      {actionLoading === selectedUser.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Package className="h-4 w-4" />} Upgrade Limit
+                    </button>
+                  </>
                 )}
               </div>
 

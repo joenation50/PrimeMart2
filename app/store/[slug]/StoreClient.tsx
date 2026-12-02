@@ -40,7 +40,7 @@ export default function StoreClient() {
           .from('users')
           .select(`
             id, name, phone, store_slug, seller_code, verification_level,
-            seller_profiles(business_name, logo_url, based_city, bio, categories)
+            seller_profiles(business_name, logo_url, based_city, bio, categories, theme_color)
           `);
 
         if (isUUID) {
@@ -54,7 +54,6 @@ export default function StoreClient() {
         if (ownerError || !owner) throw new Error('Store not found');
         setStoreOwner(owner);
 
-        // 2. Fetch Store Listings
         const { data: storeListings } = await supabase
           .from('listings')
           .select('*')
@@ -64,7 +63,6 @@ export default function StoreClient() {
         
         setListings(storeListings || []);
 
-        // 3. Fetch Store Reviews
         const { data: storeReviews } = await supabase
           .from('reviews')
           .select(`*, reviewer:reviewer_id(name)`) 
@@ -149,6 +147,8 @@ export default function StoreClient() {
   const location = storeOwner.seller_profiles?.based_city || 'Nigeria';
   const bio = storeOwner.seller_profiles?.bio || 'Welcome to my store on PrimeMart.';
   
+  const themeColor = storeOwner.seller_profiles?.theme_color || '#22c55e';
+
   let rawCategories = storeOwner.seller_profiles?.categories;
   let categories: string[] = [];
   try {
@@ -179,10 +179,8 @@ export default function StoreClient() {
       </header>
 
       <div className="relative">
-        <div className="h-56 w-full overflow-hidden bg-gradient-to-b from-primary/10 to-transparent relative">
-          <div className="absolute -top-20 -left-20 h-64 w-64 rounded-full bg-primary/20 blur-[80px]" />
-          <div className="absolute top-0 right-0 h-48 w-48 rounded-full bg-emerald-500/20 blur-[60px]" />
-          <div className="absolute bottom-0 left-1/3 h-32 w-32 rounded-full bg-teal-500/20 blur-[50px]" />
+        <div className="h-56 w-full overflow-hidden relative" style={{ backgroundColor: `${themeColor}15` }}>
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background" />
         </div>
 
         <style jsx>{`
@@ -202,24 +200,26 @@ export default function StoreClient() {
         <div className="mx-auto max-w-lg px-4 -mt-28 relative z-10">
           <div className="animate-float rounded-[2rem] bg-card/80 backdrop-blur-2xl border border-white/10 dark:border-white/5 shadow-2xl p-6 text-center transition-transform duration-300 hover:scale-[1.02]">
             
-            {/* MASSIVE LOGO */}
-            <div className="relative mx-auto -mt-24 mb-4 h-36 w-36 md:h-44 md:w-44 rounded-full border-[6px] border-background bg-muted overflow-hidden shadow-2xl ring-4 ring-primary/20 flex items-center justify-center">
+            <div 
+              className="relative mx-auto -mt-24 mb-4 h-36 w-36 md:h-44 md:w-44 rounded-full border-[6px] border-background bg-muted overflow-hidden shadow-2xl flex items-center justify-center"
+              style={{ boxShadow: `0 0 0 4px ${themeColor}40` }}
+            >
               {storeLogo ? (
                 <Image src={storeLogo} alt={storeName} fill className="object-cover" />
               ) : (
-                <span className="text-5xl font-bold text-primary">{storeName.charAt(0).toUpperCase()}</span>
+                <span className="text-5xl font-bold" style={{ color: themeColor }}>{storeName.charAt(0).toUpperCase()}</span>
               )}
             </div>
 
             <h2 className="text-2xl font-extrabold text-foreground flex items-center justify-center gap-2 mb-2">
               {storeName}
-              {isVerified && <CheckCircle2 className="h-6 w-6 text-primary fill-primary/20" />}
+              {isVerified && <CheckCircle2 className="h-6 w-6 fill-primary/20" style={{ color: themeColor }} />}
             </h2>
 
             <div className="flex flex-wrap justify-center gap-2 mb-4">
               {categories.map((cat: string, index: number) => (
-                <div key={index} className="rounded-full bg-primary/10 border border-primary/20 px-3 py-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
+                <div key={index} className="rounded-full border px-3 py-1" style={{ backgroundColor: `${themeColor}15`, borderColor: `${themeColor}30` }}>
+                  <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: themeColor }}>
                     {cat}
                   </span>
                 </div>
@@ -235,7 +235,11 @@ export default function StoreClient() {
               <p className="text-sm text-foreground leading-relaxed">{bio}</p>
             </div>
 
-            <button onClick={handleMessageStore} className="w-full flex items-center justify-center gap-2 rounded-xl bg-primary py-4 text-base font-bold text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary/90 transition-colors mb-4">
+            <button 
+              onClick={handleMessageStore} 
+              style={{ backgroundColor: themeColor, boxShadow: `0 10px 25px -5px ${themeColor}50` }}
+              className="w-full flex items-center justify-center gap-2 rounded-xl py-4 text-base font-bold text-white shadow-lg transition-transform hover:scale-[1.02] mb-4"
+            >
               <MessageCircle className="h-5 w-5" />
               Message Store
             </button>
@@ -248,7 +252,6 @@ export default function StoreClient() {
         </div>
       </div>
 
-      {/* REVIEWS SECTION */}
       <div className="mx-auto max-w-lg px-4 mt-8">
         <div className="rounded-3xl bg-card border border-border p-6 shadow-sm">
           <div className="flex items-center justify-between mb-4">
@@ -262,7 +265,8 @@ export default function StoreClient() {
                 }
                 setIsReviewModalOpen(true);
               }} 
-              className="rounded-full bg-primary/10 px-4 py-2 text-xs font-bold text-primary hover:bg-primary/20 transition-colors"
+              className="rounded-full px-4 py-2 text-xs font-bold transition-colors"
+              style={{ backgroundColor: `${themeColor}15`, color: themeColor }}
             >
               Write Review
             </button>

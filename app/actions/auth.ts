@@ -6,16 +6,37 @@ import { redirect } from 'next/navigation';
 export async function loginAction(formData: FormData) {
   const email = formData.get('email') as string;
   const password = formData.get('password') as string;
-  const next = formData.get('next') as string || '/dashboard';
+  const next = formData.get('next') as string;
 
   const supabase = await createServerSupabase();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data: authData, error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) {
     return { error: error.message };
   }
 
-  redirect(next);
+  // --- BAN CHECK ---
+  if (authData?.user) {
+    const { data: profile } = await supabase
+      .from('users')
+      .select('account_status, role')
+      .eq('id', authData.user.id)
+      .single();
+
+    if (profile?.account_status === 'banned') {
+      await supabase.auth.signOut();
+      redirect('/banned');
+    }
+
+    // Smart redirect based on role (if no specific 'next' URL was provided)
+    if (!next) {
+      if (profile?.role === 'admin') redirect('/admin');
+      if (profile?.role === 'seller') redirect('/seller');
+      redirect('/buyer'); 
+    }
+  }
+
+  redirect(next || '/marketplace');
 }
 
 export async function signupAction(formData: FormData) {
@@ -30,7 +51,6 @@ export async function signupAction(formData: FormData) {
   }
 
   if (data.user) {
-    // Create their profile row immediately
     await supabase.from('users').insert({
       id: data.user.id,
       name: email.split('@')[0],
@@ -46,5 +66,5 @@ export async function signupAction(formData: FormData) {
     });
   }
 
-  redirect('/dashboard');
+  redirect('/marketplace'); // Changed from /dashboard to /marketplace
 }

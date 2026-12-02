@@ -6,7 +6,7 @@ import { ListingCard, ListingGrid, SkeletonGrid } from '@/features/marketplace/g
 import { 
   Search, Bell, Settings, AlertCircle, Package,
   Shirt, Smartphone, Home, Wrench, Car, Tag, CheckCircle2, Store,
-  Soup, Flower2, Truck, HeartPulse, BookOpen, Laptop, ArrowRight, Sparkles, TrendingUp, X, SlidersHorizontal
+  Soup, Flower2, Truck, HeartPulse, BookOpen, Laptop, ArrowRight, Sparkles, ShieldCheck, Zap, TrendingUp, X, SlidersHorizontal
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -51,7 +51,6 @@ function AutoScrollRow({ items }: { items: any[] }) {
     <div className="relative">
       <div className="pointer-events-none absolute left-0 top-0 bottom-0 w-12 bg-gradient-to-r from-background to-transparent z-10 hidden sm:block" />
       <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-12 bg-gradient-to-l from-background to-transparent z-10 hidden sm:block" />
-      
       <div ref={scrollRef} className="flex gap-4 overflow-x-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden snap-x">
         {items.map((item) => (
           <div key={item.id} className="w-[170px] sm:w-[200px] shrink-0 snap-start">
@@ -65,6 +64,7 @@ function AutoScrollRow({ items }: { items: any[] }) {
 
 export default function MarketplacePage() {
   const [listings, setListings] = useState<any[]>([]);
+  const [trendingListings, setTrendingListings] = useState<any[]>([]); // NEW TRENDING STATE
   const [searchedSellers, setSearchedSellers] = useState<any[]>([]);
   const [banners, setBanners] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
@@ -89,15 +89,18 @@ export default function MarketplacePage() {
         if (profile) setUserProfile(profile);
       }
 
-      const [bannerRes, catRes, sellerRes] = await Promise.all([
+      const [bannerRes, catRes, sellerRes, trendingRes] = await Promise.all([
         supabase.from('banners').select('*').eq('active', true).order('created_at', { ascending: false }),
         supabase.from('categories').select('*').eq('active', true).order('sort_order'),
-        supabase.from('users').select(`id, name, store_slug, seller_code, verification_level, seller_profiles(business_name, logo_url, based_city)`).eq('verification_level', 'verified').in('role', ['seller', 'admin']).limit(6)
+        supabase.from('users').select(`id, name, store_slug, seller_code, verification_level, seller_profiles(business_name, logo_url, based_city)`).eq('verification_level', 'verified').in('role', ['seller', 'admin']).limit(6),
+        // FETCH TRENDING NOW
+        supabase.from('listings').select(`*, users(name, verification_level, seller_profiles(business_name))`).eq('status', 'active').order('views', { ascending: false }).limit(4)
       ]);
       
       if (bannerRes.data) setBanners(bannerRes.data);
       if (catRes.data) setCategories(catRes.data);
       if (sellerRes.data) setVerifiedSellers(sellerRes.data);
+      if (trendingRes.data) setTrendingListings(trendingRes.data);
     }
     fetchGlobalData();
   }, []);
@@ -123,7 +126,6 @@ export default function MarketplacePage() {
         const term = `%${rawTerm}%`;
         const { data: profiles } = await supabase.from('seller_profiles').select('user_id').ilike('business_name', term);
         const { data: users } = await supabase.from('users').select('id').in('role', ['seller', 'admin']).ilike('name', term);
-        
         sellerIds = Array.from(new Set([...(profiles?.map(p => p.user_id) || []), ...(users?.map(u => u.id) || [])]));
 
         if (sellerIds.length > 0) {
@@ -217,7 +219,6 @@ export default function MarketplacePage() {
       {/* FLOATING SEARCH & FILTER CARD */}
       <div className="relative z-20 px-5 -mt-16 mb-8">
         <div className="rounded-[2rem] bg-card p-4 shadow-xl border border-border">
-          
           <div className="relative flex items-center w-full h-12 rounded-xl bg-secondary border border-border focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/20 transition-all mb-3 overflow-hidden">
             <Search className="absolute left-4 h-5 w-5 text-muted-foreground" />
             <input 
@@ -247,7 +248,6 @@ export default function MarketplacePage() {
       </div>
 
       <div className="px-5">
-        
         {/* POPULAR SEARCHES */}
         {!hasSearched && (
           <div className="mb-10">
@@ -342,11 +342,9 @@ export default function MarketplacePage() {
                       <Image src={banner.image_url} alt={banner.headline} fill className="object-cover opacity-90 group-hover:scale-105 transition-transform duration-700" />
                     )}
                     <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/60 to-transparent" />
-
                     <div className="relative z-10 flex flex-col justify-center p-6 sm:p-8 w-[85%] sm:w-3/4">
                       <h2 className="text-2xl sm:text-3xl font-black text-white leading-tight drop-shadow-md">{banner.headline}</h2>
                       {banner.subtext && <p className="mt-2 text-sm sm:text-base text-zinc-200 line-clamp-2 font-medium drop-shadow-md">{banner.subtext}</p>}
-                      
                       <div className="mt-4 flex items-center gap-2 text-primary font-bold text-sm bg-black/30 w-fit px-3 py-1.5 rounded-full backdrop-blur-sm">
                         {banner.cta_text || 'Shop Now'} <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
                       </div>
@@ -390,6 +388,24 @@ export default function MarketplacePage() {
                       </button>
                     );
                   })}
+                </div>
+              </div>
+            )}
+
+            {/* TRENDING NOW */}
+            {trendingListings.length > 0 && (
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-xl font-bold text-foreground flex items-center gap-2 tracking-tight">
+                    <TrendingUp className="h-5 w-5 text-orange-500" /> Trending Now
+                  </h2>
+                </div>
+                <div className="flex gap-4 overflow-x-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden snap-x">
+                  {trendingListings.map((item) => (
+                    <div key={item.id} className="w-[170px] sm:w-[200px] shrink-0 snap-start">
+                      <ListingCard listing={item} />
+                    </div>
+                  ))}
                 </div>
               </div>
             )}
