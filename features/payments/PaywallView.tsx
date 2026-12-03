@@ -7,7 +7,17 @@ import { Loader2, UploadCloud, CheckCircle2, AlertCircle, Clock, ArrowLeft } fro
 import Image from 'next/image';
 import Link from 'next/link';
 
-export function PaywallView({ user, existingPayment: initialPayment }: { user: any, existingPayment: any }) {
+export function PaywallView({ 
+  user, 
+  existingPayment: initialPayment, 
+  amount = 5000, 
+  planName = 'Starter Plan' 
+}: { 
+  user: any, 
+  existingPayment: any, 
+  amount?: number, 
+  planName?: string 
+}) {
   const router = useRouter();
   const [existingPayment, setExistingPayment] = useState(initialPayment);
   const [showForm, setShowForm] = useState(false);
@@ -58,10 +68,11 @@ export function PaywallView({ user, existingPayment: initialPayment }: { user: a
       // 2. Save to Supabase
       const { error: paymentError } = await supabase.from('payments').insert({
         seller_id: user.id, 
-        amount: 5000,
+        amount: amount, // DYNAMIC AMOUNT
         status: 'pending_review', 
         reference: reference || 'No reference',
         proof_url: data.secure_url,
+        application_data: { plan: planName } // STORE PLAN NAME
       });
 
       if (paymentError) throw new Error(`Database Error: ${paymentError.message}`);
@@ -88,7 +99,7 @@ export function PaywallView({ user, existingPayment: initialPayment }: { user: a
           <Clock className="h-16 w-16 text-amber-500 mx-auto mb-4" />
           <h1 className="text-2xl font-bold text-foreground mb-2">Payment Under Review</h1>
           <p className="text-muted-foreground mb-8">
-            Your payment request is currently being processed by our admin team. This usually takes less than 24 hours.
+            Your payment request for the <strong>{planName}</strong> is currently being processed by our admin team. This usually takes less than 24 hours.
           </p>
           
           <Link href="/seller" className="flex w-full items-center justify-center rounded-full bg-primary px-8 py-3 font-semibold text-primary-foreground mb-4">
@@ -115,13 +126,13 @@ export function PaywallView({ user, existingPayment: initialPayment }: { user: a
       
       <div className="glass-card rounded-3xl p-8">
         <h1 className="text-2xl font-bold text-foreground mb-2">Activate Your Store</h1>
-        <p className="text-muted-foreground mb-6">Complete your payment to unlock selling features on PrimeMart.</p>
+        <p className="text-muted-foreground mb-6">Complete your payment for the <strong>{planName}</strong> to unlock selling features.</p>
 
         <div className="bg-secondary/50 rounded-2xl p-4 mb-8 space-y-2 text-sm">
           <p className="flex justify-between"><span className="text-muted-foreground">Bank:</span> <span className="font-semibold">Moniepoint</span></p>
           <p className="flex justify-between"><span className="text-muted-foreground">Account Name:</span> <span className="font-semibold">Nwankwo Uzo Joseph</span></p>
           <p className="flex justify-between"><span className="text-muted-foreground">Account Number:</span> <span className="font-semibold font-mono text-lg text-primary">08075771583</span></p>
-          <p className="flex justify-between"><span className="text-muted-foreground">Amount:</span> <span className="font-semibold">₦5,000</span></p>
+          <p className="flex justify-between"><span className="text-muted-foreground">Amount:</span> <span className="font-semibold">₦{amount.toLocaleString()}</span></p>
         </div>
 
         {errorMsg && (

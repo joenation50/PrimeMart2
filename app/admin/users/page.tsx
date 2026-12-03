@@ -46,6 +46,7 @@ export default function AdminUsersPage() {
     setLoading(false);
   }
 
+  // --- ACTIONS ---
   async function makeSeller(userId: string) {
     if (!confirm('Manually upgrade this user to an active seller for 1 year?')) return;
     setActionLoading(userId);
@@ -131,6 +132,7 @@ export default function AdminUsersPage() {
     setActionLoading(null);
   }
 
+  // --- UNIVERSAL SEARCH LOGIC ---
   const filteredUsers = users.filter((u) => {
     const q = searchQuery.toLowerCase();
     
@@ -249,6 +251,7 @@ export default function AdminUsersPage() {
         </div>
       </div>
 
+      {/* FULL USER PROFILE MODAL */}
       {selectedUser && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={() => setSelectedUser(null)}>
           <div 

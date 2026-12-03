@@ -8,13 +8,22 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 
-// Updated fallback to include all 12 categories
 const FALLBACK_CATEGORIES = [
   'Fashion', 'Electronics', 'Gadgets', 'Home', 'Services', 
   'Vehicles', 'Transport', 'Food', 'Beauty', 'Health', 'Tutorials', 'Others'
 ];
 
-export function VendorApplicationForm({ user, existingPayment }: { user: any, existingPayment: any }) {
+export function VendorApplicationForm({ 
+  user, 
+  existingPayment, 
+  amount = 5000, 
+  planName = 'Starter Plan' 
+}: { 
+  user: any, 
+  existingPayment: any, 
+  amount?: number, 
+  planName?: string 
+}) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -91,11 +100,12 @@ export function VendorApplicationForm({ user, existingPayment }: { user: any, ex
 
       const { error: paymentError } = await supabase.from('payments').insert({
         seller_id: user.id,
-        amount: 5000,
+        amount: amount, // DYNAMIC AMOUNT
         status: 'pending_review',
         reference: form.reference || 'No reference',
         proof_url: proofUrl,
         application_data: {
+          plan: planName, // STORE PLAN NAME
           business_name: form.businessName,
           whatsapp: form.whatsapp,
           location: form.location,
@@ -137,15 +147,15 @@ export function VendorApplicationForm({ user, existingPayment }: { user: any, ex
       </Link>
 
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-foreground mb-2">Vendor Application</h1>
-        <p className="text-sm text-muted-foreground">Fill out your store details and upload proof of payment to activate your account.</p>
+        <h1 className="text-2xl font-bold text-foreground mb-2">Complete Your Application</h1>
+        <p className="text-sm text-muted-foreground">You selected the <strong className="text-primary">{planName}</strong>. Fill out your store details and upload proof of payment.</p>
       </div>
 
       <div className="bg-secondary/50 rounded-2xl p-4 mb-8 space-y-2 text-sm border border-border">
         <p className="flex justify-between"><span className="text-muted-foreground">Bank:</span> <span className="font-semibold">Moniepoint</span></p>
         <p className="flex justify-between"><span className="text-muted-foreground">Account Name:</span> <span className="font-semibold">Nwankwo Uzo Joseph</span></p>
         <p className="flex justify-between"><span className="text-muted-foreground">Account Number:</span> <span className="font-semibold font-mono text-lg text-primary">08075771583</span></p>
-        <p className="flex justify-between"><span className="text-muted-foreground">Amount:</span> <span className="font-semibold">₦5,000</span></p>
+        <p className="flex justify-between"><span className="text-muted-foreground">Amount:</span> <span className="font-semibold">₦{amount.toLocaleString()}</span></p>
       </div>
 
       {errorMsg && (
@@ -215,7 +225,7 @@ export function VendorApplicationForm({ user, existingPayment }: { user: any, ex
         </div>
 
         <div>
-          <label className="mb-2 block text-sm font-bold uppercase tracking-wide text-foreground">Proof of Payment (₦5,000)</label>
+          <label className="mb-2 block text-sm font-bold uppercase tracking-wide text-foreground">Proof of Payment (₦{amount.toLocaleString()})</label>
           <div className="relative border-2 border-dashed border-border rounded-2xl overflow-hidden hover:bg-secondary/20 transition-colors">
             <input type="file" accept="image/*" onChange={(e) => {
               const f = e.target.files?.[0]; if(f) { setProofFile(f); setProofPreview(URL.createObjectURL(f)); }
