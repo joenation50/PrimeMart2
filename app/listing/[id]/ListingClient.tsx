@@ -13,7 +13,7 @@ import { formatPrice } from '@/lib/format';
 import { toggleFavorite, trackWhatsAppClick, trackView } from '@/actions/social';
 import { cn } from '@/lib/utils';
 
-export default function PublicListingPage() {
+export default function ListingClient() {
   const params = useParams();
   const router = useRouter();
   const [listing, setListing] = useState<any>(null);
@@ -27,11 +27,9 @@ export default function PublicListingPage() {
     async function fetchListing() {
       const supabase = createBrowserSupabase();
       
-      // 1. Get current user (can be null if guest)
       const { data: { user } } = await supabase.auth.getUser();
       setCurrentUser(user);
 
-      // 2. Fetch listing details (Added store_slug and seller_code to get the store link)
       const { data, error } = await supabase
         .from('listings')
         .select(`
@@ -47,12 +45,10 @@ export default function PublicListingPage() {
       } else if (data) {
         setListing(data);
         
-        // Track view if logged in
         if (user) {
           trackView(data.id);
         }
 
-        // Check if favorited
         if (user) {
           const { data: fav } = await supabase
             .from('favorites')
@@ -117,7 +113,6 @@ export default function PublicListingPage() {
   const isVerified = listing.users?.verification_level === 'verified';
   const phoneNumber = listing.users?.phone;
   
-  // Construct the store link
   const storeIdentifier = listing.users?.store_slug || listing.users?.seller_code;
   const storeLink = storeIdentifier ? `/store/${storeIdentifier}` : null;
   
@@ -170,7 +165,6 @@ export default function PublicListingPage() {
 
             {/* SELLER & CONTACT BLOCK */}
             <div className="glass-card rounded-2xl p-4 flex flex-col gap-3 mb-6">
-              
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-4">
                   <div className="relative h-12 w-12 rounded-full bg-secondary flex items-center justify-center text-lg font-bold overflow-hidden shrink-0">

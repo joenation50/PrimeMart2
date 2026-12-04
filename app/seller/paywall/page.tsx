@@ -69,7 +69,6 @@ export default function SellerPaywallPage() {
     return <div className="flex min-h-screen items-center justify-center bg-background"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   }
 
-  // If they already have a pending payment, skip the plans and show the form (which handles the pending state)
   if (existingPayment) {
     return (
       <div className="min-h-screen bg-background py-12">

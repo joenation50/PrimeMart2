@@ -52,7 +52,6 @@ export function PaywallView({
     const supabase = createBrowserSupabase();
 
     try {
-      // 1. Upload directly to Cloudinary
       const formData = new FormData();
       formData.append('file', file);
       formData.append('upload_preset', 'primemart_preset');
@@ -65,19 +64,17 @@ export function PaywallView({
       const data = await res.json();
       if (!data.secure_url) throw new Error('Failed to upload to Cloudinary.');
 
-      // 2. Save to Supabase
       const { error: paymentError } = await supabase.from('payments').insert({
         seller_id: user.id, 
-        amount: amount, // DYNAMIC AMOUNT
+        amount: amount,
         status: 'pending_review', 
         reference: reference || 'No reference',
         proof_url: data.secure_url,
-        application_data: { plan: planName } // STORE PLAN NAME
+        application_data: { plan: planName }
       });
 
       if (paymentError) throw new Error(`Database Error: ${paymentError.message}`);
 
-      // 3. Update user status
       await supabase.from('users').update({ seller_status: 'pending' }).eq('id', user.id);
 
       setExistingPayment({ status: 'pending_review' });
@@ -91,7 +88,6 @@ export function PaywallView({
     }
   }
 
-  // 1. SHOW PENDING STATE IF PAYMENT EXISTS
   if ((existingPayment || success) && !showForm) {
     return (
       <div className="container mx-auto max-w-lg px-4 text-center">
@@ -117,7 +113,6 @@ export function PaywallView({
     );
   }
 
-  // 2. SHOW THE UPLOAD FORM
   return (
     <div className="container mx-auto max-w-lg px-4">
       <Link href="/seller" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-8">

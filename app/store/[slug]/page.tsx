@@ -2,7 +2,6 @@ import { Metadata } from 'next';
 import { createClient } from '@supabase/supabase-js';
 import StoreClient from './StoreClient';
 
-// Initialize Supabase securely for the server side
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -15,7 +14,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
     
     let query = supabase
       .from('users')
-      .select('store_slug, seller_code, name, seller_profiles(business_name, bio, logo_url)');
+      .select('store_slug, seller_code, name, seller_profiles(business_name, bio, logo_url, theme_color)');
 
     if (isUUID) {
       query = query.or(`id.eq.${slug},store_slug.eq.${slug},seller_code.eq.${slug}`);
@@ -31,11 +30,13 @@ export async function generateMetadata({ params }: { params: { slug: string } })
     const storeName = profile?.business_name || store.name || 'PrimeMart Store';
     const bio = profile?.bio || 'Shop verified items on PrimeMart.';
     const logo = profile?.logo_url || '';
+    const themeColor = profile?.theme_color || '#22c55e';
+    
     const storeLink = `primemartapp.name.ng/store/${store.store_slug || store.seller_code}`;
 
-    // FORCE ABSOLUTE URL FOR WHATSAPP
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://primemartapp.name.ng';
-    const ogImageUrl = `${baseUrl}/api/og?title=${encodeURIComponent(storeName)}&subtitle=${encodeURIComponent(bio)}&image=${encodeURIComponent(logo)}&link=${encodeURIComponent(storeLink)}`;
+    
+    const ogImageUrl = `${baseUrl}/api/og?title=${encodeURIComponent(storeName)}&subtitle=${encodeURIComponent(bio)}&image=${encodeURIComponent(logo)}&link=${encodeURIComponent(storeLink)}&color=${encodeURIComponent(themeColor)}`;
 
     return {
       metadataBase: new URL(baseUrl),

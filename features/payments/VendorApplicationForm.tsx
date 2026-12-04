@@ -100,12 +100,12 @@ export function VendorApplicationForm({
 
       const { error: paymentError } = await supabase.from('payments').insert({
         seller_id: user.id,
-        amount: amount, // DYNAMIC AMOUNT
+        amount: amount,
         status: 'pending_review',
         reference: form.reference || 'No reference',
         proof_url: proofUrl,
         application_data: {
-          plan: planName, // STORE PLAN NAME
+          plan: planName,
           business_name: form.businessName,
           whatsapp: form.whatsapp,
           location: form.location,

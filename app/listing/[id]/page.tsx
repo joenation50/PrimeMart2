@@ -11,7 +11,7 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
   try {
     const { data: listing } = await supabase
       .from('listings')
-      .select('title, price, images, users(name)')
+      .select('title, price, images, users(name, seller_profiles(theme_color))')
       .eq('id', params.id)
       .maybeSingle();
 
@@ -21,14 +21,15 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
     const priceText = `₦${listing.price.toLocaleString()}`;
     const image = listing.images?.[0] || '';
     
-    // FIX: Handles if Supabase returns the user as an array or an object
     const userData = Array.isArray(listing.users) ? listing.users[0] : listing.users;
     const seller = userData?.name || 'PrimeMart';
+    const profileData = Array.isArray(userData?.seller_profiles) ? userData?.seller_profiles[0] : userData?.seller_profiles;
+    const themeColor = profileData?.theme_color || '#22c55e';
     
     const link = `primemartapp.name.ng/listing/${params.id}`;
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://primemartapp.name.ng';
     
-    const ogImageUrl = `${baseUrl}/api/og?title=${encodeURIComponent(title)}&subtitle=${encodeURIComponent(priceText)}&image=${encodeURIComponent(image)}&link=${encodeURIComponent(link)}`;
+    const ogImageUrl = `${baseUrl}/api/og?title=${encodeURIComponent(title)}&subtitle=${encodeURIComponent(priceText)}&image=${encodeURIComponent(image)}&link=${encodeURIComponent(link)}&color=${encodeURIComponent(themeColor)}`;
 
     return {
       metadataBase: new URL(baseUrl),
