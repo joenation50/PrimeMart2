@@ -43,21 +43,13 @@ export function SignupFlow() {
     if (error) setError(null);
   }
 
-  function nextStep() {
-    setError(null);
-    setStep((s) => s + 1);
-  }
-
-  function prevStep() {
-    setError(null);
-    setStep((s) => s - 1);
-  }
+  function nextStep() { setError(null); setStep((s) => s + 1); }
+  function prevStep() { setError(null); setStep((s) => s - 1); }
 
   function finalizeSignup() {
     setError(null);
-    
     if (!data.password || data.password.length < 6) {
-      setError("Your password must be at least 6 characters long. Please update it below.");
+      setError("Your password must be at least 6 characters long.");
       setStep(2);
       return;
     }
@@ -77,18 +69,12 @@ export function SignupFlow() {
       if (result?.error) {
         setError(result.error);
         const errMsg = result.error.toLowerCase();
-        if (errMsg.includes('password') || errMsg.includes('email') || errMsg.includes('credential')) {
-          setStep(2); 
-        }
-      } else if (result?.requiresEmailConfirmation) {
-        // Redirect to the Check Email page
+        if (errMsg.includes('password') || errMsg.includes('email') || errMsg.includes('credential')) setStep(2); 
+      } else if ('requiresEmailConfirmation' in result && result.requiresEmailConfirmation) {
         router.push(`/signup/check-email?email=${encodeURIComponent(result.email!)}`);
-      } else if (result?.redirectTo) {
-        // Show success state, then force a hard reload
+      } else if ('redirectTo' in result && result.redirectTo) {
         setSuccessRedirect(result.redirectTo);
-        setTimeout(() => {
-          window.location.href = result.redirectTo;
-        }, 1000);
+        setTimeout(() => { window.location.href = result.redirectTo; }, 1000);
       }
     });
   }
@@ -117,21 +103,10 @@ export function SignupFlow() {
     <div className="w-full max-w-md rounded-2xl border border-border bg-background p-6 shadow-sm sm:p-8">
       <div className="mb-8 flex gap-1">
         {[1, 2, 3, 4].map((i) => (
-          <div
-            key={i}
-            className={`h-1.5 flex-1 rounded-full transition-colors ${
-              i <= step ? 'bg-primary' : 'bg-muted'
-            }`}
-          />
+          <div key={i} className={`h-1.5 flex-1 rounded-full transition-colors ${i <= step ? 'bg-primary' : 'bg-muted'}`} />
         ))}
       </div>
-
-      {error && (
-        <div className="mb-4 rounded-xl bg-red-500/10 p-3 text-sm text-red-500 border border-red-500/20 font-medium">
-          {error}
-        </div>
-      )}
-
+      {error && <div className="mb-4 rounded-xl bg-red-500/10 p-3 text-sm text-red-500 border border-red-500/20 font-medium">{error}</div>}
       {step === 1 && <Step1Country data={data} updateData={updateData} onNext={nextStep} />}
       {step === 2 && <Step2Auth data={data} updateData={updateData} onNext={nextStep} onBack={prevStep} />}
       {step === 3 && <Step3Profile data={data} updateData={updateData} onNext={nextStep} onBack={prevStep} />}
