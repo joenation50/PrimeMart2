@@ -364,12 +364,11 @@ export default function MarketplacePage() {
                     </h2>
                     <p className="text-sm text-muted-foreground max-w-md mx-auto sm:mx-0 mb-4">
                       Get your own premium storefront, custom link, and WhatsApp checkout. 
-                      Plans start from <strong>20 listings (₦5,000 promo)</strong> up to <strong>100 listings</strong>.
+                      Starter Plan (Promo): <strong>₦5,000 for 20 listings</strong> (Normally ₦9,000). Growth Plan: <strong>₦15,000 for 50 listings</strong>. Pro Plan: <strong>₦30,000 for 100 listings</strong>.
                     </p>
                   </div>
                   <div className="shrink-0 text-center sm:text-right">
-                    <p className="text-sm font-bold text-muted-foreground line-through mb-1">₦9,000</p>
-                    <p className="text-3xl font-black text-primary mb-3">₦5,000 <span className="text-sm text-muted-foreground font-medium">/ year</span></p>
+                    <div className="mb-3 space-y-1 text-right text-sm font-bold"><p className="text-primary">Starter Plan (Promo): ₦5,000 for 20 listings</p><p className="text-muted-foreground">(Normally ₦9,000)</p><p className="text-foreground">Growth Plan: ₦15,000 for 50 listings</p><p className="text-foreground">Pro Plan: ₦30,000 for 100 listings</p></div>
                     <Link href="/seller/paywall" className="rounded-xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground hover:bg-primary/90 transition-all flex items-center gap-2 shadow-sm">
                       View Plans <ArrowRight className="h-4 w-4" />
                     </Link>

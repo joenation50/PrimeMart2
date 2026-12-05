@@ -27,7 +27,7 @@ export default function AboutPage() {
         <div className="rounded-xl border p-6">
           <Store className="mb-3 h-8 w-8 text-amber-500" />
           <h3 className="font-semibold mb-2">Seller Tools</h3>
-          <p className="text-sm text-muted-foreground">Sellers get a storefront, analytics, and unlimited listings for one flat yearly fee.</p>
+          <p className="text-sm text-muted-foreground">Sellers get a storefront and analytics with three listing plans: 20, 50, or 100 listings.</p>
         </div>
       </div>
 
@@ -41,7 +41,7 @@ export default function AboutPage() {
 
         <div>
           <h3 className="font-semibold text-lg">How much does it cost to sell?</h3>
-          <p className="text-muted-foreground mt-1">It's ₦5,000 per year for Nigerian sellers ($10 for international). This gives you unlimited listings and a storefront.</p>
+          <p className="text-muted-foreground mt-1">Starter Plan (Promo): ₦5,000 for 20 listings (Normally ₦9,000). Growth Plan: ₦15,000 for 50 listings. Pro Plan: ₦30,000 for 100 listings.</p>
         </div>
 
         <div>

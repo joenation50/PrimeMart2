@@ -19,7 +19,7 @@ export default function TermsPage() {
         <p>PrimeMart is a discovery and contact platform. All negotiations, payments, delivery, and disputes happen directly between the Buyer and Seller on WhatsApp. PrimeMart does not hold funds, mediate disputes, or guarantee delivery.</p>
 
         <h2>3. Seller Subscriptions</h2>
-        <p>Sellers must pay a ₦5,000/year (or $10/year for international sellers) subscription fee to publish listings. <strong>All payments are final and non-refundable.</strong> We do not offer refunds for unused time, failed listings, lack of buyer contact, or account termination for policy violations.</p>
+        <p>Seller plans are: Starter Plan (Promo): ₦5,000 for 20 listings (Normally ₦9,000); Growth Plan: ₦15,000 for 50 listings; Pro Plan: ₦30,000 for 100 listings. <strong>All payments are final and non-refundable.</strong> We do not offer refunds for unused time, failed listings, lack of buyer contact, or account termination for policy violations.</p>
 
         <h2>4. Seller Responsibilities</h2>
         <p>Sellers agree to provide accurate descriptions, use real photos of the items they own, and respond to buyer inquiries in a timely manner. Sellers found to be scamming, selling counterfeit goods, or violating our policies will be banned without refund.</p>
