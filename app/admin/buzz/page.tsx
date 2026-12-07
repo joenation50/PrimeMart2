@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { createBrowserSupabase } from '@/lib/supabase-browser';
-import { Loader2, Flame, Trash2, AlertCircle, ShieldCheck, User } from 'lucide-react';
+import { Loader2, Flame, Trash2, AlertCircle, ShieldCheck, User, CheckCircle2 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { formatDate } from '@/lib/format';

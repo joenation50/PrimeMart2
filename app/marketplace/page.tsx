@@ -117,6 +117,7 @@ export default function MarketplacePage() {
       
       if (!user) { router.push('/login'); setLoading(false); return; }
 
+      // Added 'id' to the selection to ensure we have userProfile.id
       const { data: profile } = await supabase.from('users').select('id, name, role, seller_profiles(business_name)').eq('id', user.id).single();
       if (profile) setUserProfile(profile);
 
@@ -136,7 +137,6 @@ export default function MarketplacePage() {
 
     async function fetchBuzz() {
       const supabase = createBrowserSupabase();
-      // Fetching posts, comments, and reposts in one query
       const { data } = await supabase
         .from('buzz_posts')
         .select(`
@@ -216,29 +216,39 @@ export default function MarketplacePage() {
     setPostingBuzz(true);
     const supabase = createBrowserSupabase();
     
-    let uploadedImageUrl = null;
-    if (buzzImage) {
-      const formData = new FormData();
-      formData.append('file', buzzImage);
-      formData.append('upload_preset', 'primemart_preset');
-      const res = await fetch(`https://api.cloudinary.com/v1_1/za4q8nqh/image/upload`, { method: 'POST', body: formData });
-      const data = await res.json();
-      uploadedImageUrl = data.secure_url;
-    }
+    try {
+      let uploadedImageUrl = null;
+      if (buzzImage) {
+        const formData = new FormData();
+        formData.append('file', buzzImage);
+        formData.append('upload_preset', 'primemart_preset');
+        const res = await fetch(`https://api.cloudinary.com/v1_1/za4q8nqh/image/upload`, { method: 'POST', body: formData });
+        const data = await res.json();
+        if (data.secure_url) uploadedImageUrl = data.secure_url;
+      }
 
-    const { data: newPost } = await supabase.from('buzz_posts').insert({
-      user_id: userProfile.id,
-      content: buzzContent.trim(),
-      image_url: uploadedImageUrl
-    }).select(`*, users(name, verification_level, seller_profiles(business_name, logo_url))`).single();
+      // Added error handling to catch why it fails silently
+      const { data: newPost, error } = await supabase.from('buzz_posts').insert({
+        user_id: userProfile.id,
+        content: buzzContent.trim(),
+        image_url: uploadedImageUrl,
+        repost_of: null // Explicitly set to null for normal posts
+      }).select(`*, users(name, verification_level, seller_profiles(business_name, logo_url))`).single();
 
-    if (newPost) {
-      setBuzzPosts([newPost, ...buzzPosts]);
-      setBuzzContent('');
-      setBuzzImage(null);
-      setBuzzPreview(null);
+      if (error) {
+        alert("Failed to post: " + error.message);
+        console.error("Buzz Error:", error);
+      } else if (newPost) {
+        setBuzzPosts([newPost, ...buzzPosts]);
+        setBuzzContent('');
+        setBuzzImage(null);
+        setBuzzPreview(null);
+      }
+    } catch (err: any) {
+      alert("Error: " + err.message);
+    } finally {
+      setPostingBuzz(false);
     }
-    setPostingBuzz(false);
   }
 
   async function handleDeleteBuzz(postId: string) {
@@ -254,13 +264,15 @@ export default function MarketplacePage() {
     setCommentingId(postId);
     const supabase = createBrowserSupabase();
 
-    const { data: newComment } = await supabase.from('buzz_comments').insert({
+    const { data: newComment, error } = await supabase.from('buzz_comments').insert({
       post_id: postId,
       user_id: userProfile.id,
       content: commentInput.trim()
     }).select(`*, users(name, seller_profiles(business_name, logo_url))`).single();
 
-    if (newComment) {
+    if (error) {
+      alert("Failed to comment: " + error.message);
+    } else if (newComment) {
       setBuzzPosts(prev => prev.map(p => {
         if (p.id === postId) {
           return { ...p, buzz_comments: [...(p.buzz_comments || []), newComment] };
@@ -290,15 +302,16 @@ export default function MarketplacePage() {
     setRepostingId(originalPost.id);
     const supabase = createBrowserSupabase();
 
-    // Create a new post with repost_of pointing to the original
-    const { data: repost } = await supabase.from('buzz_posts').insert({
+    const { data: repost, error } = await supabase.from('buzz_posts').insert({
       user_id: userProfile.id,
       content: originalPost.content,
       image_url: originalPost.image_url,
-      repost_of: originalPost.id
+      repost_of: originalPost.id // Point to original
     }).select(`*, users(name, verification_level, seller_profiles(business_name, logo_url)), original_post:repost_of(*, users(name, seller_profiles(business_name, logo_url)))`).single();
 
-    if (repost) {
+    if (error) {
+      alert("Failed to repost: " + error.message);
+    } else if (repost) {
       setBuzzPosts([repost, ...buzzPosts]);
     }
     setRepostingId(null);
