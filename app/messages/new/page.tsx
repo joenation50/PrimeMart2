@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import { createBrowserSupabase } from '@/lib/supabase-browser';
 import { useRouter } from 'next/navigation';
 import { Search, ArrowLeft, Loader2, Store, CheckCircle2, User } from 'lucide-react';
-import Link from 'next/link';
 import Image from 'next/image';
 
 export default function NewMessagePage() {
@@ -25,7 +24,6 @@ export default function NewMessagePage() {
     getUser();
   }, [router]);
 
-  // Search logic with a small debounce
   useEffect(() => {
     const timer = setTimeout(async () => {
       if (query.trim().length < 2) {
@@ -36,20 +34,48 @@ export default function NewMessagePage() {
       setLoading(true);
       const supabase = createBrowserSupabase();
       
-      // Search users by name OR by business_name in seller_profiles
-      const { data } = await supabase
-        .from('users')
-        .select(`
-          id, name, role, verification_level,
-          seller_profiles(business_name, logo_url, based_city)
-        `)
-        .neq('id', currentUser?.id) // Don't show yourself
-        .or(`name.ilike.%${query}%, seller_profiles.business_name.ilike.%${query}%`)
-        .limit(20);
+      try {
+        // 1. Search by User Name
+        const { data: nameMatches } = await supabase
+          .from('users')
+          .select('id')
+          .ilike('name', `%${query.trim()}%`)
+          .neq('id', currentUser?.id)
+          .limit(10);
 
-      setResults(data || []);
-      setLoading(false);
-    }, 500); // 500ms debounce
+        // 2. Search by Business Name (seller_profiles)
+        const { data: businessMatches } = await supabase
+          .from('seller_profiles')
+          .select('user_id')
+          .ilike('business_name', `%${query.trim()}%`)
+          .limit(10);
+
+        // 3. Combine and remove duplicates
+        const userIds = new Set([
+          ...(nameMatches?.map(u => u.id) || []),
+          ...(businessMatches?.map(p => p.user_id) || [])
+        ]);
+
+        if (userIds.size > 0) {
+          // 4. Fetch full details for the matched users
+          const { data: finalResults } = await supabase
+            .from('users')
+            .select(`
+              id, name, role, verification_level, avatar_url,
+              seller_profiles(business_name, logo_url, based_city)
+            `)
+            .in('id', Array.from(userIds));
+
+          setResults(finalResults || []);
+        } else {
+          setResults([]);
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    }, 500);
 
     return () => clearTimeout(timer);
   }, [query, currentUser]);
@@ -58,7 +84,6 @@ export default function NewMessagePage() {
     setStartingChat(targetUser.id);
     const supabase = createBrowserSupabase();
 
-    // Check if a general chat already exists
     const { data: existingChat } = await supabase
       .from('conversations')
       .select('id')
@@ -71,7 +96,6 @@ export default function NewMessagePage() {
       return;
     }
 
-    // Create a new general chat
     const { data: newChat, error } = await supabase
       .from('conversations')
       .insert({
@@ -101,12 +125,11 @@ export default function NewMessagePage() {
       </header>
 
       <div className="max-w-2xl mx-auto px-4 mt-6">
-        {/* SEARCH BAR */}
         <div className="relative flex items-center w-full h-14 rounded-2xl bg-card border border-border focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/20 transition-all mb-6 shadow-sm">
           <Search className="absolute left-4 h-5 w-5 text-muted-foreground" />
           <input 
             type="text" 
-            placeholder="Search for a store or user..." 
+            placeholder="Search by name or business name..." 
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="w-full h-full bg-transparent pl-12 pr-4 text-foreground placeholder:text-muted-foreground focus:outline-none text-sm font-medium" 
@@ -114,11 +137,10 @@ export default function NewMessagePage() {
           {loading && <Loader2 className="absolute right-4 h-5 w-5 animate-spin text-primary" />}
         </div>
 
-        {/* RESULTS */}
         {query.length >= 2 && !loading && results.length === 0 && (
           <div className="text-center py-12 text-muted-foreground">
             <User className="h-12 w-12 mx-auto mb-3 opacity-20" />
-            <p>No users or stores found matching "{query}"</p>
+            <p>No users found matching "{query}"</p>
           </div>
         )}
 
@@ -127,7 +149,7 @@ export default function NewMessagePage() {
             {results.map((user) => {
               const profile = Array.isArray(user.seller_profiles) ? user.seller_profiles[0] : user.seller_profiles;
               const displayName = profile?.business_name || user.name || 'User';
-              const avatar = profile?.logo_url;
+              const avatar = profile?.logo_url || user.avatar_url;
               const isVerified = user.verification_level === 'verified';
               const isStore = user.role === 'seller' || user.role === 'admin';
 
