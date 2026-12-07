@@ -7,7 +7,7 @@ import useEmblaCarousel from 'embla-carousel-react';
 import { 
   Search, Bell, Settings, AlertCircle, Package,
   Shirt, Smartphone, Home, Wrench, Car, Tag, CheckCircle2, Store,
-  Soup, Flower2, Truck, HeartPulse, BookOpen, Laptop, ArrowRight, Sparkles, ShieldCheck, Zap, TrendingUp, X, SlidersHorizontal,
+  Soup, Flower2, Truck, HeartPulse, BookOpen, Laptop, ArrowRight, Sparkles, TrendingUp, X, SlidersHorizontal,
   Flame, Briefcase, Send, Image as ImageIcon, Heart
 } from 'lucide-react';
 import Link from 'next/link';
@@ -119,8 +119,7 @@ export default function MarketplacePage() {
         supabase.from('banners').select('*').eq('active', true).order('created_at', { ascending: false }),
         supabase.from('categories').select('*').eq('active', true).order('sort_order'),
         supabase.from('users').select(`id, name, store_slug, seller_code, verification_level, seller_profiles(business_name, logo_url, based_city)`).eq('verification_level', 'verified').in('role', ['seller', 'admin']).limit(6),
-        // FETCH TRENDING & SPONSORED FIRST
-        supabase.from('listings').select(`*, users(name, verification_level, seller_profiles(business_name))`).eq('status', 'active').order('is_sponsored', { ascending: false }).order('views', { ascending: false }).limit(4)
+        supabase.from('listings').select(`*, users(name, verification_level, seller_profiles(business_name))`).eq('status', 'active').order('views', { ascending: false }).limit(4)
       ]);
       
       if (bannerRes.data) setBanners(bannerRes.data);
@@ -130,7 +129,6 @@ export default function MarketplacePage() {
     }
     fetchGlobalData();
 
-    // Fetch Buzz
     async function fetchBuzz() {
       const supabase = createBrowserSupabase();
       const { data } = await supabase.from('buzz_posts').select(`*, users(name, verification_level, seller_profiles(business_name, logo_url))`).order('created_at', { ascending: false }).limit(20);
@@ -166,12 +164,8 @@ export default function MarketplacePage() {
         if (sellerIds.length > 0) {
           const { data: sellersData } = await supabase.from('users').select(`id, name, store_slug, seller_code, verification_level, seller_profiles(business_name, logo_url, based_city)`).in('id', sellerIds);
           setSearchedSellers(sellersData || []);
-        } else { 
-          setSearchedSellers([]); 
-        }
-      } else { 
-        setSearchedSellers([]); 
-      }
+        } else { setSearchedSellers([]); }
+      } else { setSearchedSellers([]); }
 
       let query = supabase.from('listings').select(`*, users(name, verification_level, store_slug), seller_profiles!listings_seller_profile_fkey(business_name, logo_url)`).eq('status', 'active');
 
@@ -186,8 +180,7 @@ export default function MarketplacePage() {
       if (maxPrice && !isNaN(Number(maxPrice))) query = query.lte('price', Number(maxPrice));
       if (activeCategory !== 'All') query = query.ilike('category', activeCategory);
 
-      // SPONSORED ITEMS FIRST
-      query = query.order('is_sponsored', { ascending: false }).order('created_at', { ascending: false });
+      query = query.order('created_at', { ascending: false });
 
       const { data: listingsData, error: listingsError } = await query;
       if (listingsError) throw new Error(listingsError.message);
@@ -247,6 +240,7 @@ export default function MarketplacePage() {
     setActiveCategory('All');
   }
 
+  // --- FILTERING LOGIC FOR TABS ---
   const gigsListings = listings.filter(l => l.category?.toLowerCase() === 'services' || l.category?.toLowerCase() === 'gigs');
   const shopListings = listings.filter(l => l.category?.toLowerCase() !== 'services' && l.category?.toLowerCase() !== 'gigs');
 

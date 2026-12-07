@@ -10,9 +10,17 @@ import Image from 'next/image';
 const FALLBACK_CATEGORIES = [
   { id: '1', name: 'Fashion' },
   { id: '2', name: 'Electronics' },
-  { id: '3', name: 'Home' },
-  { id: '4', name: 'Services' },
-  { id: '5', name: 'Vehicles' },
+  { id: '3', name: 'Gadgets' },
+  { id: '4', name: 'Home' },
+  { id: '5', name: 'Services' },
+  { id: '6', name: 'Gigs' },
+  { id: '7', name: 'Vehicles' },
+  { id: '8', name: 'Transport' },
+  { id: '9', name: 'Food' },
+  { id: '10', name: 'Beauty' },
+  { id: '11', name: 'Health' },
+  { id: '12', name: 'Tutorials' },
+  { id: '13', name: 'Others' },
 ];
 
 export default function SellerEditListingPage() {

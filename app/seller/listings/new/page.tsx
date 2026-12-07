@@ -7,20 +7,20 @@ import { Loader2, Upload, X, ArrowLeft, AlertCircle, Lock } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 
-// UPDATED: Full list of 12 categories as fallback
 const FALLBACK_CATEGORIES = [
   { id: '1', name: 'Fashion' },
   { id: '2', name: 'Electronics' },
   { id: '3', name: 'Gadgets' },
   { id: '4', name: 'Home' },
   { id: '5', name: 'Services' },
-  { id: '6', name: 'Vehicles' },
-  { id: '7', name: 'Transport' },
-  { id: '8', name: 'Food' },
-  { id: '9', name: 'Beauty' },
-  { id: '10', name: 'Health' },
-  { id: '11', name: 'Tutorials' },
-  { id: '12', name: 'Others' },
+  { id: '6', name: 'Gigs' },
+  { id: '7', name: 'Vehicles' },
+  { id: '8', name: 'Transport' },
+  { id: '9', name: 'Food' },
+  { id: '10', name: 'Beauty' },
+  { id: '11', name: 'Health' },
+  { id: '12', name: 'Tutorials' },
+  { id: '13', name: 'Others' },
 ];
 
 export default function SellerNewListingPage() {
@@ -48,7 +48,6 @@ export default function SellerNewListingPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { router.push('/login'); return; }
 
-      // Check listing limit
       const { count } = await supabase
         .from('listings')
         .select('*', { count: 'exact', head: true })
@@ -61,12 +60,11 @@ export default function SellerNewListingPage() {
         return;
       }
 
-      // Fetch categories
       const { data, error } = await supabase
         .from('categories')
         .select('*')
         .eq('active', true)
-        .order('name'); // Order alphabetically
+        .order('name');
 
       if (!error && data && data.length > 0) {
         setCategories(data);
@@ -110,7 +108,6 @@ export default function SellerNewListingPage() {
     }
 
     try {
-      // Ensure Seller Profile Exists
       const { data: existingProfile } = await supabase
         .from('seller_profiles')
         .select('user_id')
@@ -127,7 +124,6 @@ export default function SellerNewListingPage() {
         });
       }
 
-      // Upload Images
       const uploadedUrls: string[] = [];
       for (const file of files) {
         const formData = new FormData();
@@ -149,7 +145,6 @@ export default function SellerNewListingPage() {
         throw new Error('Image upload failed. Please try again.');
       }
 
-      // Save Listing
       const { error } = await supabase.from('listings').insert({
         seller_id: user.id,
         title: form.title,
@@ -234,7 +229,7 @@ export default function SellerNewListingPage() {
 
         <div>
           <label className="mb-2 block text-sm font-medium">Title</label>
-          <input type="text" required value={form.title} onChange={e => setForm({...form, title: e.target.value})} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary" placeholder="e.g. iPhone 13 Pro Max 256GB" />
+          <input type="text" required value={form.title} onChange={e => setForm({...form, title: e.target.value})} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary" placeholder="e.g. iPhone 13 Pro Max 256GB or Expert Plumbing Services" />
         </div>
 
         <div className="grid grid-cols-2 gap-4">
@@ -260,7 +255,7 @@ export default function SellerNewListingPage() {
 
         <div>
           <label className="mb-2 block text-sm font-medium">Description</label>
-          <textarea required rows={4} value={form.description} onChange={e => setForm({...form, description: e.target.value})} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary resize-none" placeholder="Describe your item..." />
+          <textarea required rows={4} value={form.description} onChange={e => setForm({...form, description: e.target.value})} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary resize-none" placeholder="Describe your item or service..." />
         </div>
 
         <button type="submit" disabled={saving} className="w-full rounded-xl bg-primary py-3.5 text-sm font-semibold text-primary-foreground disabled:opacity-50 flex justify-center items-center gap-2">

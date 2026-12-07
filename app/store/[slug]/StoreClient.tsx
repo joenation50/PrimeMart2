@@ -187,7 +187,6 @@ export default function StoreClient() {
     ? (new Date().getTime() - new Date(storeOwner.last_active_at).getTime()) < 15 * 60 * 1000 
     : false;
 
-  // WhatsApp Link Generation
   const cleanPhone = storeOwner.phone ? storeOwner.phone.replace(/\D/g, '') : '';
   const whatsappLink = cleanPhone 
     ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(`Hi ${storeName}, I found your store on PrimeMart!`)}` 
@@ -244,17 +243,21 @@ export default function StoreClient() {
         <div className="mx-auto max-w-lg px-4 -mt-28 relative z-10">
           <div className="animate-float rounded-[2rem] bg-card/80 backdrop-blur-2xl border border-white/10 dark:border-white/5 shadow-2xl p-6 text-center transition-transform duration-300 hover:scale-[1.02]">
             
-            <div 
-              className="relative mx-auto -mt-24 mb-4 h-36 w-36 md:h-44 md:w-44 rounded-full border-[6px] border-background bg-muted overflow-hidden shadow-2xl flex items-center justify-center"
-              style={{ boxShadow: `0 0 0 4px ${themeColor}40` }}
-            >
-              {storeLogo ? (
-                <Image src={storeLogo} alt={storeName} fill className="object-cover" />
-              ) : (
-                <span className="text-5xl font-bold" style={{ color: themeColor }}>{storeName.charAt(0).toUpperCase()}</span>
-              )}
+            {/* FIXED: Logo container is now relative, overflow-hidden only applies to the image */}
+            <div className="relative mx-auto -mt-24 mb-4 h-36 w-36 md:h-44 md:w-44">
+              <div 
+                className="h-full w-full rounded-full border-[6px] border-background bg-muted overflow-hidden shadow-2xl flex items-center justify-center"
+                style={{ boxShadow: `0 0 0 4px ${themeColor}40` }}
+              >
+                {storeLogo ? (
+                  <Image src={storeLogo} alt={storeName} fill className="object-cover" />
+                ) : (
+                  <span className="text-5xl font-bold" style={{ color: themeColor }}>{storeName.charAt(0).toUpperCase()}</span>
+                )}
+              </div>
               
-              <div className={`absolute bottom-2 right-2 h-6 w-6 rounded-full border-4 border-background ${isOnline ? 'bg-green-500' : 'bg-gray-400'}`} />
+              {/* ONLINE INDICATOR IS NOW OUTSIDE THE OVERFLOW-HIDDEN MASK */}
+              <div className={`absolute bottom-2 right-2 h-7 w-7 rounded-full border-4 border-background ${isOnline ? 'bg-green-500' : 'bg-gray-400'}`} />
             </div>
 
             <h2 className="text-2xl font-extrabold text-foreground flex items-center justify-center gap-2 mb-2">
@@ -289,7 +292,7 @@ export default function StoreClient() {
               <p className="text-sm text-foreground leading-relaxed">{bio}</p>
             </div>
 
-            {/* DUAL BUTTONS: IN-APP AND WHATSAPP */}
+            {/* DUAL CHAT BUTTONS */}
             <div className="flex gap-2 w-full mb-4">
               <button 
                 onClick={handleStartChat} 

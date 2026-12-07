@@ -9,7 +9,8 @@ import {
   Bell, User, LogOut, LayoutDashboard, Heart, Shield, 
   Sun, Moon, Home, Search, MoreHorizontal, 
   ChevronRight, PlusCircle, Sparkles, BarChart, Settings, Star, Flag,
-  Mail, Phone, MessageCircle, Facebook, MessageSquare
+  Mail, Phone, MessageCircle, Facebook, MessageSquare,
+  Flame, Briefcase
 } from 'lucide-react';
 import { createBrowserSupabase } from '@/lib/supabase-browser';
 import { cn } from '@/lib/utils';
@@ -150,6 +151,14 @@ export function Nav() {
             <nav className="flex items-center gap-6">
               <Link href="/marketplace" className={cn('text-sm font-medium transition', pathname === '/marketplace' ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}>Marketplace</Link>
               
+              <Link href="/marketplace?tab=gigs" className={cn('flex items-center gap-1.5 text-sm font-medium transition text-muted-foreground hover:text-teal-500')}>
+                <Briefcase className="h-4 w-4" /> Gigs
+              </Link>
+              
+              <Link href="/marketplace?tab=buzz" className={cn('flex items-center gap-1.5 text-sm font-medium transition text-muted-foreground hover:text-orange-500')}>
+                <Flame className="h-4 w-4" /> Buzz
+              </Link>
+
               {isAdmin && (
                 <Link href="/admin" className={cn('flex items-center gap-1.5 text-sm font-bold text-primary transition hover:text-primary/80', pathname.startsWith('/admin') && 'underline decoration-2 underline-offset-4')}>
                   <Shield className="h-4 w-4" /> Admin Panel
