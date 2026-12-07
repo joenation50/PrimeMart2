@@ -17,7 +17,7 @@ export function VendorApplicationForm({
   user, 
   existingPayment, 
   amount = 5000, 
-  planName = 'Starter Plan' 
+  planName = 'Starter Plan (Promo)'
 }: { 
   user: any, 
   existingPayment: any, 

@@ -58,7 +58,7 @@ export function Step4Confirm({
           <p className="font-medium flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4" /> Next step: Payment
           </p>
-          <p className="mt-1 opacity-90">After creating your account, you'll be asked to pay ₦5,000/year to activate your seller dashboard.</p>
+          <p className="mt-1 opacity-90">After creating your account, you'll choose a plan: Starter Plan (Promo): ₦5,000 for 20 listings (Normally ₦9,000); Growth Plan: ₦15,000 for 50 listings; or Pro Plan: ₦30,000 for 100 listings.</p>
         </div>
       )}
 

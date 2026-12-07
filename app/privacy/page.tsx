@@ -3,6 +3,7 @@ import { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy · PrimeMart',
+  description: 'Read how PrimeMart handles account, marketplace, seller, in-app deal, and WhatsApp contact information.',
 };
 
 export default function PrivacyPage() {

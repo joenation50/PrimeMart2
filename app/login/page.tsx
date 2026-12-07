@@ -3,7 +3,11 @@ import { getSession } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 
-export const metadata = { title: 'Sign in · PrimeMart' };
+export const metadata = {
+  title: 'Sign In to PrimeMart',
+  description: 'Sign in to your PrimeMart account to browse products, manage deals, and connect with verified sellers.',
+  robots: { index: false, follow: true },
+};
 
 export default async function LoginPage() {
   const session = await getSession();

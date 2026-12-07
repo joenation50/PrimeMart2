@@ -11,7 +11,7 @@ export function PaywallView({
   user, 
   existingPayment: initialPayment, 
   amount = 5000, 
-  planName = 'Starter Plan' 
+  planName = 'Starter Plan (Promo)'
 }: { 
   user: any, 
   existingPayment: any, 

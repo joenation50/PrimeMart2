@@ -52,7 +52,7 @@ export default function BuyerUpgradePage() {
         <div className="bg-secondary/30 rounded-2xl p-6 text-left mb-10">
           <ul className="space-y-4">
             {[
-              "Unlimited product listings",
+              "Starter: 20 listings · Growth: 50 listings · Pro: 100 listings",
               "Direct WhatsApp integration",
               "Verified Seller Badge",
               "Store Analytics Dashboard",
@@ -70,7 +70,7 @@ export default function BuyerUpgradePage() {
 
         <div className="mb-8">
           <p className="text-sm text-muted-foreground mb-1">One simple fee</p>
-          <p className="text-4xl font-extrabold text-foreground">₦5,000<span className="text-lg text-muted-foreground font-medium">/year</span></p>
+          <div className="space-y-1 text-sm font-semibold text-foreground"><p>Starter Plan (Promo): ₦5,000 for 20 listings <span className="text-xs text-muted-foreground">(Normally ₦9,000)</span></p><p>Growth Plan: ₦15,000 for 50 listings.</p><p>Pro Plan: ₦30,000 for 100 listings.</p></div>
         </div>
 
         <button 

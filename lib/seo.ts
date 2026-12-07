@@ -5,14 +5,18 @@ import { env } from './env';
 
 export function baseMetadata(): Metadata {
   const baseUrl = env.siteUrl || 'https://primemartapp.name.ng';
+  const description = 'PrimeMart is a trusted Nigerian marketplace for discovering products, making in-app deals, and starting direct WhatsApp chats with verified sellers.';
+  const ogImage = `${baseUrl}/api/og?title=PrimeMart&subtitle=Discover products. Make deals in-app or chat directly on WhatsApp.`;
   
   return {
     metadataBase: new URL(baseUrl),
+    alternates: { canonical: baseUrl },
     title: {
       default: `${SITE_NAME} — ${SITE_TAGLINE}`,
       template: `%s · ${SITE_NAME}`,
     },
-    description: 'A premium marketplace for verified vendors in Nigeria. Shop, chat on WhatsApp, and buy with confidence.',
+    description,
+    keywords: ['Nigerian marketplace', 'buy and sell online Nigeria', 'in-app deals', 'WhatsApp marketplace', 'verified sellers Nigeria', 'online shopping Nigeria'],
     icons: {
       icon: '/favicon.ico',
       apple: '/apple-touch-icon.png',
@@ -20,12 +24,16 @@ export function baseMetadata(): Metadata {
     openGraph: {
       siteName: SITE_NAME,
       type: 'website',
-      // Use the dynamic generator for the homepage default image
-      images: [{ url: `${baseUrl}/api/og?title=PrimeMart&subtitle=Shop at its prime`, width: 1200, height: 630 }],
+      title: `${SITE_NAME} — ${SITE_TAGLINE}`,
+      description,
+      url: baseUrl,
+      images: [{ url: ogImage, width: 1200, height: 630, alt: 'PrimeMart marketplace' }],
     },
     twitter: {
       card: 'summary_large_image',
-      images: [`${baseUrl}/api/og?title=PrimeMart&subtitle=Shop at its prime`],
+      title: `${SITE_NAME} — ${SITE_TAGLINE}`,
+      description,
+      images: [ogImage],
     },
   };
 }
@@ -44,11 +52,12 @@ export function listingMetadata(listing: {
   const ogImageUrl = `${baseUrl}/api/og?title=${encodeURIComponent(listing.title)}&subtitle=${encodeURIComponent(priceText)}&image=${encodeURIComponent(image)}&link=${encodeURIComponent(link)}`;
 
   return {
+    alternates: { canonical: `${baseUrl}/marketplace` },
     title: `${listing.title} · ${priceText}`,
-    description: `Buy ${listing.title} on ${SITE_NAME}.`,
+    description: `Discover ${listing.title} for ${priceText} on ${SITE_NAME}. Make a deal in-app or chat directly with the seller on WhatsApp.`,
     openGraph: {
       title: listing.title,
-      description: `Buy ${listing.title} for ${priceText} on ${SITE_NAME}.`,
+      description: `Discover ${listing.title} for ${priceText} on ${SITE_NAME}. Make a deal in-app or chat directly with the seller on WhatsApp.`,
       images: [{ url: ogImageUrl, width: 1200, height: 630 }],
     },
   };
@@ -61,6 +70,7 @@ export function sellerMetadata(seller: { business_name: string; bio?: string | n
   const ogImageUrl = `${baseUrl}/api/og?title=${encodeURIComponent(seller.business_name)}&subtitle=${encodeURIComponent(bio)}`;
 
   return {
+    alternates: { canonical: `${baseUrl}/verified-sellers` },
     title: seller.business_name,
     description: bio,
     openGraph: {

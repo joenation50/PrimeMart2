@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 const PLANS = [
   {
     id: 'starter',
-    name: 'Starter Plan',
+    name: 'Starter Plan (Promo)',
     price: 5000,
     originalPrice: 9000,
     listings: 20,
@@ -130,7 +130,7 @@ export default function SellerPaywallPage() {
                     </h3>
                     <div className="flex items-center justify-center gap-2 mb-1">
                       {plan.originalPrice && (
-                        <span className="text-muted-foreground line-through text-sm font-bold">₦{plan.originalPrice.toLocaleString()}</span>
+                        <span className="text-muted-foreground line-through text-sm font-bold">Normally ₦{plan.originalPrice.toLocaleString()}</span>
                       )}
                       <span className="text-4xl font-black text-foreground tracking-tighter">₦{plan.price.toLocaleString()}</span>
                     </div>

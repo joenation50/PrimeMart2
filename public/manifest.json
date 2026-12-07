@@ -1,7 +1,7 @@
 {
   "name": "PrimeMart",
   "short_name": "PrimeMart",
-  "description": "Buy and sell on PrimeMart",
+  "description": "Discover products, make deals in-app, and connect directly with verified sellers on WhatsApp.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#000000",

@@ -5,6 +5,21 @@ import { env } from '@/lib/env';
 export const dynamic = 'force-dynamic';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const baseUrl = env.siteUrl || 'https://primemartapp.name.ng';
+  const now = new Date();
+  const publicRoutes = [
+    '',
+    '/marketplace',
+    '/about',
+    '/verified-sellers',
+    '/contact',
+    '/careers',
+    '/safety',
+    '/privacy',
+    '/terms',
+    '/cookies',
+  ];
+
   try {
     const supabase = await createServerSupabase();
     
@@ -15,23 +30,28 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .eq('status', 'active')
       .limit(1000);
 
-    const baseUrl = env.siteUrl; // <-- Pulls from your Cloudflare Environment Variable
-
     const listingUrls = (listings || []).map((listing) => ({
       url: `${baseUrl}/listing/${listing.id}`,
       lastModified: new Date(listing.updated_at),
+      changeFrequency: 'weekly' as const,
+      priority: 0.7,
     }));
 
     return [
-      { url: baseUrl, lastModified: new Date() },
-      { url: `${baseUrl}/about`, lastModified: new Date() },
+      ...publicRoutes.map((route) => ({
+        url: `${baseUrl}${route}`,
+        lastModified: now,
+        changeFrequency: route === '' || route === '/marketplace' ? 'daily' as const : 'monthly' as const,
+        priority: route === '' ? 1 : route === '/marketplace' ? 0.9 : 0.6,
+      })),
       ...listingUrls,
     ];
   } catch (error) {
-    const baseUrl = env.siteUrl;
-    return [
-      { url: baseUrl, lastModified: new Date() },
-      { url: `${baseUrl}/about`, lastModified: new Date() },
-    ];
+    return publicRoutes.map((route) => ({
+      url: `${baseUrl}${route}`,
+      lastModified: now,
+      changeFrequency: route === '' || route === '/marketplace' ? 'daily' as const : 'monthly' as const,
+      priority: route === '' ? 1 : route === '/marketplace' ? 0.9 : 0.6,
+    }));
   }
 }

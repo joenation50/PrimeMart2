@@ -1,7 +1,7 @@
 // lib/constants.ts
 
 export const SITE_NAME = 'PrimeMart';
-export const SITE_TAGLINE = 'Buy and sell on WhatsApp';
+export const SITE_TAGLINE = 'Buy, sell, chat, and make deals your way';
 
 export const SELLER_PRICE_NGN = 5000;
 export const SELLER_PRICE_USD = 10;

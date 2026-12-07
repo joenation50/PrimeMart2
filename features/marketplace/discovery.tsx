@@ -27,7 +27,7 @@ export function HeroStrip({ sellerCount, listingCount }: { sellerCount: number; 
         </h1>
 
         <p className="animate-slide-up mx-auto max-w-xl text-lg text-muted-foreground mb-12" style={{ animationDelay: '200ms' }}>
-          PrimeMart seals off the noise. A members-only marketplace for verified sellers and serious buyers. Direct WhatsApp chats, zero commission, perfect focus.
+          PrimeMart brings verified sellers and serious buyers together to discover products, make deals in-app, and continue conversations directly on WhatsApp.
         </p>
 
         {/* CTA Buttons */}
@@ -97,7 +97,7 @@ export function HowItWorks() {
           {[
             { icon: Lock, title: "Create an account.", desc: "Sign up in seconds. Buyers browse for free. Sellers pay a flat yearly fee to publish." },
             { icon: Zap, title: "Access the network.", desc: "Browse verified sellers, explore curated categories, and find exactly what you need." },
-            { icon: MessageCircle, title: "Chat on WhatsApp.", desc: "No middleman. Click the button and negotiate directly with the seller on WhatsApp." },
+            { icon: MessageCircle, title: "Deal your way.", desc: "Make an in-app deal or open a direct WhatsApp conversation with the seller when you need more detail." },
           ].map((item, i) => (
             <div key={i} className="group relative glass-card rounded-3xl p-8 transition-all hover:-translate-y-2 hover:border-primary/50 overflow-hidden">
               <div className="absolute inset-0 bg-gradient-to-b from-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -126,14 +126,16 @@ export function PricingSection() {
         <div className="mx-auto max-w-md rounded-[2rem] border border-primary/30 glass-card p-10 text-left relative overflow-hidden animate-glow">
           <div className="absolute top-0 right-0 bg-primary text-primary-foreground text-xs font-bold px-5 py-2 rounded-bl-xl tracking-wider">SELLER PRO</div>
 
-          <h3 className="text-xl font-medium mb-2">PrimeMart Seller</h3>
-          <div className="mb-8 flex items-baseline gap-1">
-            <span className="text-6xl font-semibold">₦5k</span>
-            <span className="text-muted-foreground text-lg">/year</span>
+          <h3 className="text-xl font-medium mb-2">Seller Plans</h3>
+          <div className="mb-8 space-y-1 text-sm">
+            <p className="font-semibold">Starter Plan (Promo): ₦5,000 for 20 listings</p>
+            <p className="text-muted-foreground">(Normally ₦9,000)</p>
+            <p>Growth Plan: ₦15,000 for 50 listings.</p>
+            <p>Pro Plan: ₦30,000 for 100 listings.</p>
           </div>
 
           <ul className="mb-10 space-y-4">
-            {["Unlimited listings", "Direct WhatsApp integration", "Verified Seller Badge", "Custom Storefront Page", "Advanced Analytics"].map((item, i) => (
+            {["Starter: 20 · Growth: 50 · Pro: 100 listings", "Direct WhatsApp integration", "Verified Seller Badge", "Custom Storefront Page", "Advanced Analytics"].map((item, i) => (
               <li key={i} className="flex items-center gap-3 text-base">
                 <div className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/20 text-primary">
                   <Check className="h-3 w-3" />

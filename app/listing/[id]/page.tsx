@@ -16,16 +16,18 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
     const seller = userData?.name || 'PrimeMart';
     const profileData = Array.isArray(userData?.seller_profiles) ? userData?.seller_profiles[0] : userData?.seller_profiles;
     const themeColor = profileData?.theme_color || '#22c55e';
-    const link = `primemartapp.name.ng/listing/${params.id}`;
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://primemartapp.name.ng';
-    const ogImageUrl = `${baseUrl}/api/og?title=${encodeURIComponent(title)}&subtitle=${encodeURIComponent(priceText)}&image=${encodeURIComponent(image)}&link=${encodeURIComponent(link)}&color=${encodeURIComponent(themeColor)}`;
+    const pageUrl = `${baseUrl}/listing/${params.id}`;
+    const ogImageUrl = `${baseUrl}/api/og?title=${encodeURIComponent(title)}&subtitle=${encodeURIComponent(priceText)}&image=${encodeURIComponent(image)}&link=${encodeURIComponent(pageUrl)}&color=${encodeURIComponent(themeColor)}`;
+    const description = `Buy ${title} for ${priceText} from ${seller} on PrimeMart. Discover the item, make a deal in-app, or chat directly on WhatsApp.`;
 
     return {
       metadataBase: new URL(baseUrl),
       title: `${title} | PrimeMart`,
-      description: `Buy ${title} for ${priceText} from ${seller} on PrimeMart.`,
-      openGraph: { title, description: `Buy ${title} for ${priceText} on PrimeMart.`, images: [{ url: ogImageUrl, width: 1200, height: 630, alt: title }] },
-      twitter: { card: 'summary_large_image', title, description: `Buy ${title} for ${priceText} on PrimeMart.`, images: [ogImageUrl] },
+      description,
+      alternates: { canonical: pageUrl },
+      openGraph: { title, description, url: pageUrl, type: 'website', images: [{ url: ogImageUrl, width: 1200, height: 630, alt: title }] },
+      twitter: { card: 'summary_large_image', title, description, images: [ogImageUrl] },
     };
   } catch (error) { return { title: 'PrimeMart Listing' }; }
 }

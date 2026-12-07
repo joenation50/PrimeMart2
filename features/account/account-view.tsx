@@ -63,7 +63,7 @@ export function AccountView({ user }: { user: User }) {
               <h3 className="flex items-center gap-2 font-semibold">
                 <Store className="h-5 w-5" /> Sell on PrimeMart
               </h3>
-              <p className="mt-2 text-sm text-muted-foreground">₦5,000/year · Unlimited listings</p>
+              <p className="mt-2 text-sm text-muted-foreground">Starter Plan (Promo): ₦5,000 for 20 listings (Normally ₦9,000) · Growth: ₦15,000 for 50 · Pro: ₦30,000 for 100</p>
               <Link href="/paywall" className="mt-4 block w-full rounded-lg bg-foreground py-2 text-center text-sm font-medium text-background">
                 Become a Seller
               </Link>

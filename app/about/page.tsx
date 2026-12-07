@@ -2,7 +2,9 @@ import { Metadata } from 'next';
 import { ShieldCheck, MessageCircle, Store, Code2, Phone, Mail } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: 'About & FAQ · PrimeMart',
+  title: 'About PrimeMart: Nigeria’s Modern Marketplace',
+  description: 'Learn how PrimeMart helps Nigerians discover products, make deals in-app, and connect directly with verified sellers on WhatsApp.',
+  keywords: ['about PrimeMart', 'Nigerian online marketplace', 'verified sellers', 'WhatsApp shopping'],
 };
 
 export default function AboutPage() {
@@ -10,7 +12,7 @@ export default function AboutPage() {
     <div className="container mx-auto max-w-3xl px-4 py-16">
       <h1 className="mb-6 text-4xl font-bold">About PrimeMart</h1>
       <p className="text-lg text-muted-foreground mb-12">
-        PrimeMart is a modern marketplace designed for the way Nigeria buys and sells: on WhatsApp.
+        PrimeMart is a modern marketplace for discovering products, making deals in-app, and continuing the conversation on WhatsApp when you want a direct seller connection.
       </p>
 
       <div className="grid gap-6 sm:grid-cols-3 mb-16">
@@ -21,13 +23,13 @@ export default function AboutPage() {
         </div>
         <div className="rounded-xl border p-6">
           <MessageCircle className="mb-3 h-8 w-8 text-green-500" />
-          <h3 className="font-semibold mb-2">WhatsApp First</h3>
-          <p className="text-sm text-muted-foreground">No complicated checkout. Tap a button and chat directly with the seller.</p>
+          <h3 className="font-semibold mb-2">Deals Your Way</h3>
+          <p className="text-sm text-muted-foreground">Browse, compare, save items, and start an in-app deal or move the conversation to WhatsApp when it suits you.</p>
         </div>
         <div className="rounded-xl border p-6">
           <Store className="mb-3 h-8 w-8 text-amber-500" />
           <h3 className="font-semibold mb-2">Seller Tools</h3>
-          <p className="text-sm text-muted-foreground">Sellers get a storefront, analytics, and unlimited listings for one flat yearly fee.</p>
+          <p className="text-sm text-muted-foreground">Sellers get a storefront and analytics with three listing plans: 20, 50, or 100 listings.</p>
         </div>
       </div>
 
@@ -41,7 +43,7 @@ export default function AboutPage() {
 
         <div>
           <h3 className="font-semibold text-lg">How much does it cost to sell?</h3>
-          <p className="text-muted-foreground mt-1">It's ₦5,000 per year for Nigerian sellers ($10 for international). This gives you unlimited listings and a storefront.</p>
+          <p className="text-muted-foreground mt-1">Starter Plan (Promo): ₦5,000 for 20 listings (Normally ₦9,000). Growth Plan: ₦15,000 for 50 listings. Pro Plan: ₦30,000 for 100 listings.</p>
         </div>
 
         <div>
@@ -64,7 +66,7 @@ export default function AboutPage() {
             <div className="flex items-center gap-2">
               <MessageCircle className="h-4 w-4" />
               <a href="https://wa.me/2348075771583" target="_blank" rel="noreferrer" className="hover:text-foreground hover:underline">
-                +234 807 577 1583 (WhatsApp only)
+                +234 807 577 1583 (WhatsApp support)
               </a>
             </div>
             

@@ -139,7 +139,7 @@ export function Nav() {
   return (
     <>
       {/* DESKTOP NAV */}
-      <header className="sticky top-0 z-50 w-full hidden md:block border-b border-border bg-background/80 backdrop-blur-xl">
+      <header className="site-nav glass-nav sticky top-0 z-50 w-full hidden md:block">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-8">
             <Link href="/" className="flex items-center">
@@ -208,7 +208,7 @@ export function Nav() {
       </header>
 
       {/* MOBILE HEADER */}
-      <header className="sticky top-0 z-40 w-full md:hidden flex h-16 items-center justify-between px-4 border-b border-border bg-background/80 backdrop-blur-xl">
+      <header className="site-nav glass-nav sticky top-0 z-40 w-full md:hidden flex h-16 items-center justify-between px-4">
         <Link href="/" className="flex items-center">
           <Image src="/logo-black.png" alt={SITE_NAME} width={100} height={25} className="h-6 w-auto block dark:hidden" />
           <Image src="/logo-white.png" alt={SITE_NAME} width={100} height={25} className="h-6 w-auto hidden dark:block" />
@@ -242,7 +242,7 @@ export function Nav() {
 
       {/* MOBILE DOCK */}
       <div className="fixed bottom-0 left-0 right-0 z-50 p-4 pb-safe transform-gpu md:hidden pointer-events-none">
-        <nav className="pointer-events-auto relative mx-auto flex max-w-md items-center justify-between overflow-hidden rounded-full border border-border/50 bg-background px-2 py-3 shadow-2xl backdrop-blur-xl">
+        <nav className="pointer-events-auto relative mx-auto flex max-w-md items-center justify-between overflow-hidden rounded-full border border-border/50 bg-background/70 px-2 py-3 shadow-2xl backdrop-blur-xl transition-transform duration-300 hover:scale-[1.01]">
           <div className="absolute inset-0 -z-10 bg-gradient-to-r from-primary/10 via-transparent to-primary/10" />
 
           <Link href="/marketplace" onClick={handleBrowseClick} className={cn("relative flex flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors", pathname === '/marketplace' ? "text-primary" : "text-muted-foreground hover:text-foreground")}>
@@ -415,7 +415,7 @@ export function Nav() {
 
 export function Footer() {
   return (
-    <footer className="border-t border-border bg-background pb-32 md:pb-12 mt-auto">
+    <footer className="site-footer border-t border-border bg-background/70 pb-32 md:pb-12 mt-auto backdrop-blur-xl">
       <div className="mx-auto max-w-7xl px-4 py-12 md:py-16">
         
         <div className="grid grid-cols-2 gap-8 md:grid-cols-4 lg:gap-12">

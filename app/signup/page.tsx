@@ -5,7 +5,11 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { Sparkles } from 'lucide-react';
 
-export const metadata = { title: 'Create account · PrimeMart' };
+export const metadata = {
+  title: 'Create a PrimeMart Account',
+  description: 'Join PrimeMart to browse Nigerian products, make in-app deals, save favorites, and connect with sellers on WhatsApp.',
+  robots: { index: false, follow: true },
+};
 
 export default async function SignupPage() {
   const session = await getSession();
