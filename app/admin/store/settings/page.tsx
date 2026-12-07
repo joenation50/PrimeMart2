@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 
 const FALLBACK_CATEGORIES = [
   'Fashion', 'Electronics', 'Gadgets', 'Home', 'Services', 
-  'Vehicles', 'Transport', 'Food', 'Beauty', 'Health', 'Tutorials', 'Others'
+  'Gigs', 'Vehicles', 'Transport', 'Food', 'Beauty', 'Health', 'Tutorials', 'Others'
 ];
 
 const PRESET_COLORS = [

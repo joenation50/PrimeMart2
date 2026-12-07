@@ -9,7 +9,7 @@ import {
   Search, Bell, Settings, AlertCircle, Package,
   Shirt, Smartphone, Home, Wrench, Car, Tag, CheckCircle2, Store,
   Soup, Flower2, Truck, HeartPulse, BookOpen, Laptop, ArrowRight, Sparkles, TrendingUp, X, SlidersHorizontal,
-  Flame, Briefcase, Send, Image as ImageIcon, Heart
+  Flame, Briefcase, Send, Image as ImageIcon, Heart, Trash2, MessageSquare, Share2, Repeat2, Loader2
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -98,24 +98,26 @@ export default function MarketplacePage() {
   const [maxPrice, setMaxPrice] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
 
+  // Buzz States
   const [buzzContent, setBuzzContent] = useState('');
   const [buzzImage, setBuzzImage] = useState<File | null>(null);
   const [buzzPreview, setBuzzPreview] = useState<string | null>(null);
   const [postingBuzz, setPostingBuzz] = useState(false);
+  
+  // Comments States
+  const [expandedComments, setExpandedComments] = useState<string | null>(null);
+  const [commentInput, setCommentInput] = useState('');
+  const [commentingId, setCommentingId] = useState<string | null>(null);
+  const [repostingId, setRepostingId] = useState<string | null>(null);
 
   useEffect(() => {
     async function fetchGlobalData() {
       const supabase = createBrowserSupabase();
       const { data: { user } } = await supabase.auth.getUser();
       
-      // --- AUTH GUARD ---
-      if (!user) { 
-        router.push('/login'); 
-        setLoading(false);
-        return; 
-      }
+      if (!user) { router.push('/login'); setLoading(false); return; }
 
-      const { data: profile } = await supabase.from('users').select('name, role, seller_profiles(business_name)').eq('id', user.id).single();
+      const { data: profile } = await supabase.from('users').select('id, name, role, seller_profiles(business_name)').eq('id', user.id).single();
       if (profile) setUserProfile(profile);
 
       const [bannerRes, catRes, sellerRes, trendingRes] = await Promise.all([
@@ -134,7 +136,18 @@ export default function MarketplacePage() {
 
     async function fetchBuzz() {
       const supabase = createBrowserSupabase();
-      const { data } = await supabase.from('buzz_posts').select(`*, users(name, verification_level, seller_profiles(business_name, logo_url))`).order('created_at', { ascending: false }).limit(20);
+      // Fetching posts, comments, and reposts in one query
+      const { data } = await supabase
+        .from('buzz_posts')
+        .select(`
+          *,
+          users(name, verification_level, seller_profiles(business_name, logo_url)),
+          buzz_comments(*, users(name, seller_profiles(business_name, logo_url))),
+          original_post:repost_of(*, users(name, seller_profiles(business_name, logo_url)))
+        `)
+        .order('created_at', { ascending: false })
+        .limit(20);
+        
       setBuzzPosts(data || []);
       setBuzzLoading(false);
     }
@@ -202,9 +215,7 @@ export default function MarketplacePage() {
 
     setPostingBuzz(true);
     const supabase = createBrowserSupabase();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-
+    
     let uploadedImageUrl = null;
     if (buzzImage) {
       const formData = new FormData();
@@ -216,7 +227,7 @@ export default function MarketplacePage() {
     }
 
     const { data: newPost } = await supabase.from('buzz_posts').insert({
-      user_id: user.id,
+      user_id: userProfile.id,
       content: buzzContent.trim(),
       image_url: uploadedImageUrl
     }).select(`*, users(name, verification_level, seller_profiles(business_name, logo_url))`).single();
@@ -228,6 +239,82 @@ export default function MarketplacePage() {
       setBuzzPreview(null);
     }
     setPostingBuzz(false);
+  }
+
+  async function handleDeleteBuzz(postId: string) {
+    if (!confirm('Are you sure you want to delete this post?')) return;
+    const supabase = createBrowserSupabase();
+    const { error } = await supabase.from('buzz_posts').delete().eq('id', postId);
+    if (error) alert("Failed to delete: " + error.message);
+    else setBuzzPosts(prev => prev.filter(p => p.id !== postId));
+  }
+
+  async function handleComment(postId: string) {
+    if (!commentInput.trim() || !userProfile) return;
+    setCommentingId(postId);
+    const supabase = createBrowserSupabase();
+
+    const { data: newComment } = await supabase.from('buzz_comments').insert({
+      post_id: postId,
+      user_id: userProfile.id,
+      content: commentInput.trim()
+    }).select(`*, users(name, seller_profiles(business_name, logo_url))`).single();
+
+    if (newComment) {
+      setBuzzPosts(prev => prev.map(p => {
+        if (p.id === postId) {
+          return { ...p, buzz_comments: [...(p.buzz_comments || []), newComment] };
+        }
+        return p;
+      }));
+      setCommentInput('');
+    }
+    setCommentingId(null);
+  }
+
+  async function handleDeleteComment(postId: string, commentId: string) {
+    if (!confirm('Delete this comment?')) return;
+    const supabase = createBrowserSupabase();
+    await supabase.from('buzz_comments').delete().eq('id', commentId);
+    
+    setBuzzPosts(prev => prev.map(p => {
+      if (p.id === postId) {
+        return { ...p, buzz_comments: p.buzz_comments.filter((c: any) => c.id !== commentId) };
+      }
+      return p;
+    }));
+  }
+
+  async function handleRepost(originalPost: any) {
+    if (!userProfile) return;
+    setRepostingId(originalPost.id);
+    const supabase = createBrowserSupabase();
+
+    // Create a new post with repost_of pointing to the original
+    const { data: repost } = await supabase.from('buzz_posts').insert({
+      user_id: userProfile.id,
+      content: originalPost.content,
+      image_url: originalPost.image_url,
+      repost_of: originalPost.id
+    }).select(`*, users(name, verification_level, seller_profiles(business_name, logo_url)), original_post:repost_of(*, users(name, seller_profiles(business_name, logo_url)))`).single();
+
+    if (repost) {
+      setBuzzPosts([repost, ...buzzPosts]);
+    }
+    setRepostingId(null);
+  }
+
+  async function handleShare(post: any) {
+    const text = post.content || 'Check out this post on PrimeMart!';
+    const url = `${window.location.origin}/marketplace?tab=buzz&post=${post.id}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'PrimeMart Buzz', text: text, url: url });
+      } else {
+        await navigator.clipboard.writeText(`${text}\n\n${url}`);
+        alert('Post copied to clipboard!');
+      }
+    } catch (err) {}
   }
 
   function handleCategoryClick(categoryName: string) {
@@ -256,7 +343,6 @@ export default function MarketplacePage() {
   const recommended = shopListings.slice(0, 6);
   const greetingName = userProfile?.role === 'seller' || userProfile?.role === 'admin' ? (userProfile?.seller_profiles?.business_name || userProfile?.name || 'Seller') : (userProfile?.name || 'Shopper');
 
-  // If loading and no profile, show a full screen loader to prevent flashing the marketplace to guests
   if (loading && !userProfile) {
     return <div className="flex min-h-screen items-center justify-center bg-background"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   }
@@ -264,7 +350,6 @@ export default function MarketplacePage() {
   return (
     <div className="min-h-screen bg-background pb-32 transition-colors duration-300 flex flex-col">
       
-      {/* GLASSMORPHIC TABS (AT THE VERY TOP) */}
       <div className="px-5 pt-4 pb-2 shrink-0">
         <div className="flex bg-card/60 backdrop-blur-xl border border-white/20 dark:border-white/10 shadow-lg rounded-full p-1.5">
           {[
@@ -287,7 +372,6 @@ export default function MarketplacePage() {
         </div>
       </div>
 
-      {/* HEADER */}
       <div className="relative bg-gradient-to-br from-primary via-primary/90 to-emerald-950 pt-6 pb-24 px-5 rounded-b-[2.5rem] shadow-sm overflow-hidden shrink-0 mt-2">
         <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 mix-blend-overlay pointer-events-none" />
         <div className="relative z-10 flex items-center justify-between">
@@ -302,7 +386,6 @@ export default function MarketplacePage() {
         </div>
       </div>
 
-      {/* SEARCH CARD */}
       <div className="relative z-20 px-5 -mt-16 shrink-0 mb-6">
         <div className="rounded-[2rem] bg-card p-4 shadow-xl border border-border">
           <div className="relative flex items-center w-full h-12 rounded-xl bg-secondary border border-border focus-within:border-primary/50 transition-all mb-3 overflow-hidden">
@@ -467,15 +550,121 @@ export default function MarketplacePage() {
               <div className="space-y-4">
                 {buzzPosts.map(post => {
                   const pProfile = Array.isArray(post.users?.seller_profiles) ? post.users.seller_profiles[0] : post.users?.seller_profiles;
+                  const isMyPost = userProfile.id === post.user_id;
+                  const isRepost = !!post.repost_of;
+
+                  // If it's a repost, use the original post's data for display
+                  const displayProfile = isRepost && post.original_post ? 
+                    (Array.isArray(post.original_post.users?.seller_profiles) ? post.original_post.users.seller_profiles[0] : post.original_post.users?.seller_profiles) 
+                    : pProfile;
+                  const displayName = displayProfile?.business_name || (isRepost ? post.original_post?.users?.name : post.users?.name);
+                  const displayContent = isRepost ? post.original_post?.content : post.content;
+                  const displayImage = isRepost ? post.original_post?.image_url : post.image_url;
+                  const displayDate = isRepost ? post.original_post?.created_at : post.created_at;
+
                   return (
                     <div key={post.id} className="bg-card border border-border rounded-3xl p-5 shadow-sm">
+                      {isRepost && (
+                        <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground mb-3">
+                          <Repeat2 className="h-4 w-4" /> Reposted by {pProfile?.business_name || post.users?.name}
+                        </div>
+                      )}
+
                       <div className="flex items-center gap-3 mb-3">
-                        <div className="relative h-10 w-10 rounded-full bg-secondary flex items-center justify-center overflow-hidden border border-border">{pProfile?.logo_url ? <Image src={pProfile.logo_url} alt="User" fill className="object-cover" /> : <span className="font-bold text-muted-foreground">{post.users?.name?.charAt(0)}</span>}</div>
-                        <div><h3 className="font-bold text-foreground text-sm flex items-center gap-1">{pProfile?.business_name || post.users?.name} {post.users?.verification_level === 'verified' && <CheckCircle2 className="h-3 w-3 text-primary" />}</h3><p className="text-[10px] text-muted-foreground">{formatDate(post.created_at)}</p></div>
+                        <div className="relative h-10 w-10 rounded-full bg-secondary flex items-center justify-center overflow-hidden border border-border">
+                          {displayProfile?.logo_url ? <Image src={displayProfile.logo_url} alt="User" fill className="object-cover" /> : <span className="font-bold text-muted-foreground">{displayName?.charAt(0)}</span>}
+                        </div>
+                        <div>
+                          <h3 className="font-bold text-foreground text-sm flex items-center gap-1">
+                            {displayName} {post.users?.verification_level === 'verified' && <CheckCircle2 className="h-3 w-3 text-primary" />}
+                          </h3>
+                          <p className="text-[10px] text-muted-foreground">{formatDate(displayDate)}</p>
+                        </div>
                       </div>
-                      <p className="text-sm text-foreground whitespace-pre-wrap mb-3">{post.content}</p>
-                      {post.image_url && <div className="relative w-full aspect-video rounded-xl overflow-hidden mb-3 border border-border"><Image src={post.image_url} alt="Buzz" fill className="object-cover" /></div>}
-                      <div className="flex items-center gap-4 border-t border-border pt-3"><button className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-red-500"><Heart className="h-4 w-4" /> Like</button></div>
+                      
+                      <p className="text-sm text-foreground whitespace-pre-wrap mb-3">{displayContent}</p>
+                      {displayImage && <div className="relative w-full aspect-video rounded-xl overflow-hidden mb-3 border border-border"><Image src={displayImage} alt="Buzz" fill className="object-cover" /></div>}
+                      
+                      {/* ACTIONS BAR */}
+                      <div className="flex items-center justify-between border-t border-border pt-3">
+                        <div className="flex items-center gap-4">
+                          <button 
+                            onClick={() => setExpandedComments(expandedComments === post.id ? null : post.id)}
+                            className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-primary transition-colors"
+                          >
+                            <MessageSquare className="h-4 w-4" /> {post.buzz_comments?.length || 0}
+                          </button>
+                          
+                          <button 
+                            onClick={() => handleRepost(post)}
+                            disabled={repostingId === post.id || isMyPost}
+                            className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-green-500 transition-colors disabled:opacity-50"
+                          >
+                            {repostingId === post.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Repeat2 className="h-4 w-4" />}
+                          </button>
+
+                          <button 
+                            onClick={() => handleShare(post)}
+                            className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-blue-500 transition-colors"
+                          >
+                            <Share2 className="h-4 w-4" />
+                          </button>
+                        </div>
+
+                        {isMyPost && (
+                          <button onClick={() => handleDeleteBuzz(post.id)} className="p-1.5 text-red-500 hover:bg-red-500/10 rounded-md transition-colors" title="Delete Post">
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+
+                      {/* COMMENTS SECTION */}
+                      {expandedComments === post.id && (
+                        <div className="mt-4 pt-4 border-t border-border">
+                          {/* Comment Input */}
+                          <div className="flex items-center gap-2 mb-4">
+                            <input 
+                              type="text" 
+                              value={commentInput}
+                              onChange={(e) => setCommentInput(e.target.value)}
+                              placeholder="Write a comment..."
+                              className="flex-1 bg-secondary rounded-xl px-4 py-2 text-sm outline-none focus:ring-1 focus:ring-primary"
+                            />
+                            <button 
+                              onClick={() => handleComment(post.id)}
+                              disabled={commentingId === post.id || !commentInput.trim()}
+                              className="p-2 bg-primary text-primary-foreground rounded-xl disabled:opacity-50"
+                            >
+                              {commentingId === post.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                            </button>
+                          </div>
+
+                          {/* Comment List */}
+                          <div className="space-y-3">
+                            {(post.buzz_comments || []).map((comment: any) => {
+                              const cProfile = Array.isArray(comment.users?.seller_profiles) ? comment.users.seller_profiles[0] : comment.users?.seller_profiles;
+                              return (
+                                <div key={comment.id} className="flex gap-3">
+                                  <div className="relative h-8 w-8 rounded-full bg-secondary shrink-0 flex items-center justify-center overflow-hidden border border-border">
+                                    {cProfile?.logo_url ? <Image src={cProfile.logo_url} alt="User" fill className="object-cover" /> : <span className="text-xs font-bold">{comment.users?.name?.charAt(0)}</span>}
+                                  </div>
+                                  <div className="flex-1 bg-secondary/50 rounded-xl p-3">
+                                    <div className="flex justify-between items-start mb-1">
+                                      <p className="text-xs font-bold text-foreground">{cProfile?.business_name || comment.users?.name}</p>
+                                      {(comment.user_id === userProfile.id || userProfile.role === 'admin') && (
+                                        <button onClick={() => handleDeleteComment(post.id, comment.id)} className="text-red-500 hover:text-red-600">
+                                          <Trash2 className="h-3 w-3" />
+                                        </button>
+                                      )}
+                                    </div>
+                                    <p className="text-xs text-muted-foreground">{comment.content}</p>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })}

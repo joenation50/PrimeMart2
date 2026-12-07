@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { 
   LayoutDashboard, Users, Settings, FileText, AlertTriangle, 
   Loader2, ArrowLeft, LogOut, ShieldCheck, Menu, X, BarChart, Store, ShoppingBag, PlusCircle,
-  Bell // <-- Added Bell icon
+  Bell, Flame // <-- Added Flame icon
 } from 'lucide-react';
 import { createBrowserSupabase } from '@/lib/supabase-browser';
 
@@ -58,9 +58,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { href: '/admin/analytics', label: 'Platform Analytics', icon: BarChart },
     { href: '/admin/users', label: 'Users & Sellers', icon: Users },
     { href: '/admin/listings', label: 'All Listings', icon: ShoppingBag },
+    { href: '/admin/buzz', label: 'Buzz Moderation', icon: Flame }, // <-- ADDED BUZZ LINK
     { href: '/admin/moderation', label: 'Moderation', icon: AlertTriangle },
     { href: '/admin/content', label: 'Content', icon: FileText },
-    { href: '/admin/notifications', label: 'Send Notifications', icon: Bell }, // <-- Added here
+    { href: '/admin/notifications', label: 'Send Notifications', icon: Bell },
     { href: '/admin/system', label: 'System Settings', icon: Settings },
   ];
 

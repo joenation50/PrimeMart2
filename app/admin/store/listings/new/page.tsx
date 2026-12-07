@@ -13,13 +13,14 @@ const FALLBACK_CATEGORIES = [
   { id: '3', name: 'Gadgets' },
   { id: '4', name: 'Home' },
   { id: '5', name: 'Services' },
-  { id: '6', name: 'Vehicles' },
-  { id: '7', name: 'Transport' },
-  { id: '8', name: 'Food' },
-  { id: '9', name: 'Beauty' },
-  { id: '10', name: 'Health' },
-  { id: '11', name: 'Tutorials' },
-  { id: '12', name: 'Others' },
+  { id: '6', name: 'Gigs' },
+  { id: '7', name: 'Vehicles' },
+  { id: '8', name: 'Transport' },
+  { id: '9', name: 'Food' },
+  { id: '10', name: 'Beauty' },
+  { id: '11', name: 'Health' },
+  { id: '12', name: 'Tutorials' },
+  { id: '13', name: 'Others' },
 ];
 
 export default function AdminNewListingPage() {
@@ -41,20 +42,20 @@ export default function AdminNewListingPage() {
   const [previews, setPreviews] = useState<string[]>([]);
 
   useEffect(() => {
-    async function fetchCategories() {
+    async function fetchData() {
       const supabase = createBrowserSupabase();
-      const { data, error } = await supabase
+      const { data } = await supabase
         .from('categories')
         .select('*')
         .eq('active', true)
         .order('name');
-        
-      if (!error && data && data.length > 0) {
+
+      if (data && data.length > 0) {
         setCategories(data);
       }
       setLoading(false);
     }
-    fetchCategories();
+    fetchData();
   }, []);
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -62,72 +63,37 @@ export default function AdminNewListingPage() {
     const selectedFiles = Array.from(e.target.files);
     const newFiles = [...files, ...selectedFiles].slice(0, 6);
     setFiles(newFiles);
-    const newPreviews = newFiles.map(file => URL.createObjectURL(file));
-    setPreviews(newPreviews);
+    setPreviews(newFiles.map(file => URL.createObjectURL(file)));
   }
 
   function removeImage(index: number) {
     const newFiles = files.filter((_, i) => i !== index);
-    const newPreviews = previews.filter((_, i) => i !== index);
     setFiles(newFiles);
-    setPreviews(newPreviews);
+    setPreviews(newFiles.map(file => URL.createObjectURL(file)));
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (files.length === 0) {
-      setErrorMsg('Please upload at least one photo.');
-      return;
-    }
+    if (files.length === 0) return setErrorMsg('Please upload at least one photo.');
 
     setSaving(true);
     setErrorMsg('');
-
     const supabase = createBrowserSupabase();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      router.push('/login');
-      return;
-    }
+    if (!user) return;
 
     try {
-      // Ensure Admin has a profile
-      const { data: existingProfile } = await supabase
-        .from('seller_profiles')
-        .select('user_id')
-        .eq('user_id', user.id)
-        .maybeSingle();
-
-      if (!existingProfile) {
-        await supabase.from('seller_profiles').insert({
-          user_id: user.id,
-          business_name: 'PrimeMart Official',
-          real_name: 'Admin',
-          based_country: 'NG',
-          based_city: 'Lagos'
-        });
-      }
-
       const uploadedUrls: string[] = [];
       for (const file of files) {
         const formData = new FormData();
         formData.append('file', file);
         formData.append('upload_preset', 'primemart_preset');
-
-        const res = await fetch(`https://api.cloudinary.com/v1_1/za4q8nqh/image/upload`, {
-          method: 'POST',
-          body: formData,
-        });
-        
+        const res = await fetch(`https://api.cloudinary.com/v1_1/za4q8nqh/image/upload`, { method: 'POST', body: formData });
         const data = await res.json();
-        if (data.secure_url) {
-          uploadedUrls.push(data.secure_url);
-        }
+        if (data.secure_url) uploadedUrls.push(data.secure_url);
       }
 
-      if (uploadedUrls.length === 0) {
-        throw new Error('Cloudinary image upload failed. Please try again.');
-      }
+      if (uploadedUrls.length === 0) throw new Error('Image upload failed.');
 
       const { error } = await supabase.from('listings').insert({
         seller_id: user.id,
@@ -140,48 +106,40 @@ export default function AdminNewListingPage() {
         status: 'active'
       });
 
-      if (error) throw new Error(`Database Error: ${error.message}`);
-      
+      if (error) throw new Error(error.message);
       router.push('/admin/store/listings');
 
     } catch (err: any) {
-      setErrorMsg(err.message || 'Something went wrong. Please try again.');
+      setErrorMsg(err.message || 'Something went wrong.');
       setSaving(false);
     }
   }
 
-  if (loading) {
-    return <div className="flex justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
-  }
+  if (loading) return <div className="flex justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
 
   return (
-    <div className="max-w-2xl pb-32">
+    <div className="container mx-auto max-w-2xl px-4 py-12 pb-32">
       <Link href="/admin/store/listings" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-8">
         <ArrowLeft className="h-4 w-4" /> Back to Admin Listings
       </Link>
-      <h1 className="mb-8 text-2xl font-bold text-foreground">Create Admin Listing</h1>
+      <h1 className="mb-8 text-3xl font-bold text-foreground">Create Admin Listing</h1>
 
       {errorMsg && (
         <div className="mb-6 flex items-center gap-2 rounded-xl bg-red-500/10 p-4 text-red-500">
-          <AlertCircle className="h-5 w-5 shrink-0" />
-          <p className="text-sm">{errorMsg}</p>
+          <AlertCircle className="h-5 w-5 shrink-0" /> <p className="text-sm">{errorMsg}</p>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="glass-card rounded-2xl p-6 md:p-8 space-y-6">
-        
+      <form onSubmit={handleSubmit} className="glass-card rounded-3xl p-8 space-y-6">
         <div>
           <label className="block text-sm font-medium mb-3">Photos (Max 6)</label>
           <div className="grid grid-cols-3 gap-3 mb-3">
             {previews.map((preview, i) => (
               <div key={i} className="relative aspect-square rounded-xl overflow-hidden bg-secondary">
                 <Image src={preview} alt="Preview" fill className="object-cover" />
-                <button type="button" onClick={() => removeImage(i)} className="absolute top-1 right-1 p-1 bg-black/50 text-white rounded-full hover:bg-black">
-                  <X className="h-4 w-4" />
-                </button>
+                <button type="button" onClick={() => removeImage(i)} className="absolute top-1 right-1 p-1 bg-black/50 text-white rounded-full hover:bg-black"><X className="h-4 w-4" /></button>
               </div>
             ))}
-            
             {files.length < 6 && (
               <label className="aspect-square rounded-xl border-2 border-dashed border-border flex flex-col items-center justify-center cursor-pointer hover:bg-secondary/50 transition-colors">
                 <Upload className="h-6 w-6 text-muted-foreground mb-2" />
@@ -194,7 +152,7 @@ export default function AdminNewListingPage() {
 
         <div>
           <label className="mb-2 block text-sm font-medium">Title</label>
-          <input type="text" required value={form.title} onChange={e => setForm({...form, title: e.target.value})} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary" placeholder="e.g. iPhone 13 Pro Max 256GB" />
+          <input type="text" required value={form.title} onChange={e => setForm({...form, title: e.target.value})} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary" placeholder="e.g. Official PrimeMart Merch" />
         </div>
 
         <div className="grid grid-cols-2 gap-4">
@@ -220,11 +178,11 @@ export default function AdminNewListingPage() {
 
         <div>
           <label className="mb-2 block text-sm font-medium">Description</label>
-          <textarea required rows={4} value={form.description} onChange={e => setForm({...form, description: e.target.value})} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary resize-none" placeholder="Describe your item..." />
+          <textarea required rows={4} value={form.description} onChange={e => setForm({...form, description: e.target.value})} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary resize-none" placeholder="Describe the item..." />
         </div>
 
         <button type="submit" disabled={saving} className="w-full rounded-xl bg-primary py-3.5 text-sm font-semibold text-primary-foreground disabled:opacity-50 flex justify-center items-center gap-2">
-          {saving ? <><Loader2 className="h-4 w-4 animate-spin" /> Uploading & Saving...</> : 'Post Admin Listing'}
+          {saving ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving...</> : 'Post Listing'}
         </button>
       </form>
     </div>
