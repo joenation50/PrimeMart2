@@ -107,7 +107,6 @@ export default function MarketplacePage() {
   const [maxPrice, setMaxPrice] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
 
-  // Buzz FAB & Modal States
   const [showPostModal, setShowPostModal] = useState(false);
   const [buzzContent, setBuzzContent] = useState('');
   const [buzzImage, setBuzzImage] = useState<File | null>(null);
@@ -133,11 +132,8 @@ export default function MarketplacePage() {
         supabase.from('banners').select('*').eq('active', true).order('created_at', { ascending: false }),
         supabase.from('categories').select('*').eq('active', true).order('sort_order'),
         supabase.from('users').select(`id, name, store_slug, seller_code, rating_avg, verification_level, seller_profiles(business_name, logo_url)`).eq('role', 'seller').order('rating_avg', { ascending: false }).limit(6),
-        // Hot Deals = Negotiable items
         supabase.from('listings').select(`*, users(name, verification_level, seller_profiles(business_name))`).eq('status', 'active').eq('price_negotiable', true).limit(6),
-        // New Arrivals
         supabase.from('listings').select(`*, users(name, verification_level, seller_profiles(business_name))`).eq('status', 'active').order('created_at', { ascending: false }).limit(6),
-        // Trending (Most Views)
         supabase.from('listings').select(`*, users(name, verification_level, seller_profiles(business_name))`).eq('status', 'active').order('views', { ascending: false }).limit(6)
       ]);
       
@@ -150,7 +146,6 @@ export default function MarketplacePage() {
     }
     fetchGlobalData();
 
-    // BULLETPROOF BUZZ FETCH
     async function fetchBuzz() {
       const supabase = createBrowserSupabase();
       
@@ -161,7 +156,8 @@ export default function MarketplacePage() {
         .limit(30);
 
       if (postsData && postsData.length > 0) {
-        const userIds = [...new Set(postsData.map(p => p.user_id))];
+        const userIds = Array.from(new Set(postsData.map(p => p.user_id)));
+        
         const { data: usersData } = await supabase
           .from('users')
           .select('id, name, verification_level, avatar_url, seller_profiles(business_name, logo_url)')
@@ -295,7 +291,6 @@ export default function MarketplacePage() {
   return (
     <div className="min-h-screen bg-background flex flex-col h-screen overflow-hidden">
       
-      {/* COMPRESSED STICKY TABS */}
       <div className="shrink-0 z-50 w-full px-4 pt-3 pb-2 bg-background/95 backdrop-blur-xl border-b border-border/50">
         <div className="max-w-xl mx-auto flex bg-secondary/50 border border-border shadow-sm rounded-xl p-1">
           {[
@@ -318,14 +313,12 @@ export default function MarketplacePage() {
         </div>
       </div>
 
-      {/* MAIN CAROUSEL */}
       <div className="flex-1 overflow-hidden" ref={emblaRef}>
         <div className="flex h-full">
           
           {/* TAB 1: SHOP */}
           <div className="flex-[0_0_100%] min-w-0 h-full overflow-y-auto pb-24">
             
-            {/* HERO SECTION */}
             <div className="bg-gradient-to-br from-primary via-primary/90 to-emerald-950 pt-6 pb-12 px-5 rounded-b-[2rem] shadow-sm relative overflow-hidden">
               <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 mix-blend-overlay pointer-events-none" />
               <div className="relative z-10 max-w-xl mx-auto">
@@ -343,7 +336,6 @@ export default function MarketplacePage() {
                   <button onClick={performSearch} className="shrink-0 flex items-center justify-center h-[34px] w-[34px] rounded-lg bg-black text-white hover:bg-zinc-800"><SlidersHorizontal className="h-4 w-4" /></button>
                 </div>
 
-                {/* TRUST BADGES */}
                 <div className="flex items-center justify-between text-[10px] font-bold text-white/80 px-2">
                   <span className="flex items-center gap-1"><ShieldCheck className="h-3 w-3 text-green-400" /> Verified Sellers</span>
                   <span className="flex items-center gap-1"><Zap className="h-3 w-3 text-yellow-400" /> Fast WhatsApp Chat</span>
@@ -364,7 +356,6 @@ export default function MarketplacePage() {
                 </div>
               ) : (
                 <>
-                  {/* BANNERS */}
                   {banners.length > 0 && (
                     <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 [scrollbar-width:none]">
                       {banners.map((banner) => (
@@ -379,7 +370,6 @@ export default function MarketplacePage() {
                     </div>
                   )}
 
-                  {/* CATEGORIES */}
                   {categories.length > 0 && (
                     <div>
                       <div className="flex items-center justify-between mb-3"><h2 className="text-base font-bold text-foreground">Browse Categories</h2></div>
@@ -397,7 +387,6 @@ export default function MarketplacePage() {
                     </div>
                   )}
 
-                  {/* HOT DEALS (Negotiable Items) */}
                   {hotDeals.length > 0 && (
                     <div>
                       <div className="flex items-center justify-between mb-3"><h2 className="text-base font-bold text-foreground flex items-center gap-1.5"><Zap className="h-4 w-4 text-red-500" /> Hot Deals (Negotiable)</h2></div>
@@ -405,7 +394,6 @@ export default function MarketplacePage() {
                     </div>
                   )}
 
-                  {/* NEW ARRIVALS */}
                   {newArrivals.length > 0 && (
                     <div>
                       <div className="flex items-center justify-between mb-3"><h2 className="text-base font-bold text-foreground flex items-center gap-1.5"><Sparkles className="h-4 w-4 text-amber-500" /> New Arrivals</h2></div>
@@ -413,7 +401,6 @@ export default function MarketplacePage() {
                     </div>
                   )}
 
-                  {/* TRENDING */}
                   {trendingListings.length > 0 && (
                     <div>
                       <div className="flex items-center justify-between mb-3"><h2 className="text-base font-bold text-foreground flex items-center gap-1.5"><TrendingUp className="h-4 w-4 text-orange-500" /> Trending Now</h2></div>
@@ -421,7 +408,6 @@ export default function MarketplacePage() {
                     </div>
                   )}
 
-                  {/* TOP RATED STORES */}
                   {topRatedStores.length > 0 && (
                     <div>
                       <div className="flex items-center justify-between mb-3"><h2 className="text-base font-bold text-foreground flex items-center gap-1.5"><ThumbsUp className="h-4 w-4 text-blue-500" /> Top Rated Stores</h2></div>
@@ -458,7 +444,6 @@ export default function MarketplacePage() {
 
             <div className="px-4 max-w-xl mx-auto pt-6 space-y-8">
               
-              {/* GIG CATEGORIES */}
               {!hasSearched && (
                 <div>
                   <h2 className="text-sm font-bold text-white mb-3">Browse Services</h2>
@@ -526,7 +511,6 @@ export default function MarketplacePage() {
               )}
             </div>
 
-            {/* FLOATING PLUS BUTTON FOR BUZZ */}
             <button 
               onClick={() => setShowPostModal(true)}
               className="fixed bottom-24 right-5 w-14 h-14 bg-primary text-primary-foreground rounded-full shadow-2xl flex items-center justify-center hover:scale-110 transition-transform z-50 border-4 border-background"
@@ -538,7 +522,6 @@ export default function MarketplacePage() {
         </div>
       </div>
 
-      {/* BUZZ POSTING MODAL */}
       {showPostModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
           <div className="w-full max-w-md bg-card border border-border rounded-3xl p-5 shadow-2xl relative">
