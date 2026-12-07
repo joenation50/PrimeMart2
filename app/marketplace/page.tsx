@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { createBrowserSupabase } from '@/lib/supabase-browser';
+import { useRouter } from 'next/navigation';
 import { ListingCard, ListingGrid, SkeletonGrid } from '@/features/marketplace/grid';
 import useEmblaCarousel from 'embla-carousel-react';
 import { 
@@ -60,7 +61,7 @@ function AutoScrollRow({ items }: { items: any[] }) {
 }
 
 export default function MarketplacePage() {
-  // --- TABS & SWIPING ---
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState(0);
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: false });
 
@@ -78,7 +79,6 @@ export default function MarketplacePage() {
     if (emblaApi) emblaApi.scrollTo(index);
   };
 
-  // --- DATA STATES ---
   const [listings, setListings] = useState<any[]>([]);
   const [trendingListings, setTrendingListings] = useState<any[]>([]);
   const [searchedSellers, setSearchedSellers] = useState<any[]>([]);
@@ -88,19 +88,16 @@ export default function MarketplacePage() {
   const [userProfile, setUserProfile] = useState<any>(null);
   const [buzzPosts, setBuzzPosts] = useState<any[]>([]);
   
-  // --- UI STATES ---
   const [loading, setLoading] = useState(true);
   const [buzzLoading, setBuzzLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [hasSearched, setHasSearched] = useState(false);
   
-  // --- SEARCH STATES ---
   const [searchQuery, setSearchQuery] = useState('');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
 
-  // --- BUZZ STATES ---
   const [buzzContent, setBuzzContent] = useState('');
   const [buzzImage, setBuzzImage] = useState<File | null>(null);
   const [buzzPreview, setBuzzPreview] = useState<string | null>(null);
@@ -110,10 +107,16 @@ export default function MarketplacePage() {
     async function fetchGlobalData() {
       const supabase = createBrowserSupabase();
       const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const { data: profile } = await supabase.from('users').select('name, role, seller_profiles(business_name)').eq('id', user.id).single();
-        if (profile) setUserProfile(profile);
+      
+      // --- AUTH GUARD ---
+      if (!user) { 
+        router.push('/login'); 
+        setLoading(false);
+        return; 
       }
+
+      const { data: profile } = await supabase.from('users').select('name, role, seller_profiles(business_name)').eq('id', user.id).single();
+      if (profile) setUserProfile(profile);
 
       const [bannerRes, catRes, sellerRes, trendingRes] = await Promise.all([
         supabase.from('banners').select('*').eq('active', true).order('created_at', { ascending: false }),
@@ -136,7 +139,7 @@ export default function MarketplacePage() {
       setBuzzLoading(false);
     }
     fetchBuzz();
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     const timer = setTimeout(() => { performSearch(); }, 600);
@@ -230,7 +233,7 @@ export default function MarketplacePage() {
   function handleCategoryClick(categoryName: string) {
     setSearchQuery(''); 
     setActiveCategory(categoryName); 
-    scrollToTab(0); // Jump back to shop tab if searching
+    scrollToTab(0);
   }
 
   function clearFilters() {
@@ -240,7 +243,6 @@ export default function MarketplacePage() {
     setActiveCategory('All');
   }
 
-  // --- FILTERING LOGIC FOR TABS ---
   const gigsListings = listings.filter(l => l.category?.toLowerCase() === 'services' || l.category?.toLowerCase() === 'gigs');
   const shopListings = listings.filter(l => l.category?.toLowerCase() !== 'services' && l.category?.toLowerCase() !== 'gigs');
 
@@ -254,11 +256,39 @@ export default function MarketplacePage() {
   const recommended = shopListings.slice(0, 6);
   const greetingName = userProfile?.role === 'seller' || userProfile?.role === 'admin' ? (userProfile?.seller_profiles?.business_name || userProfile?.name || 'Seller') : (userProfile?.name || 'Shopper');
 
+  // If loading and no profile, show a full screen loader to prevent flashing the marketplace to guests
+  if (loading && !userProfile) {
+    return <div className="flex min-h-screen items-center justify-center bg-background"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+  }
+
   return (
     <div className="min-h-screen bg-background pb-32 transition-colors duration-300 flex flex-col">
       
+      {/* GLASSMORPHIC TABS (AT THE VERY TOP) */}
+      <div className="px-5 pt-4 pb-2 shrink-0">
+        <div className="flex bg-card/60 backdrop-blur-xl border border-white/20 dark:border-white/10 shadow-lg rounded-full p-1.5">
+          {[
+            { label: 'Shop', icon: Package },
+            { label: 'Gigs & Services', icon: Briefcase },
+            { label: 'Local Buzz', icon: Flame }
+          ].map((tab, idx) => (
+            <button
+              key={idx}
+              onClick={() => scrollToTab(idx)}
+              className={cn(
+                "flex-1 flex items-center justify-center gap-2 py-2.5 text-xs font-bold rounded-full transition-all",
+                activeTab === idx ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground hover:bg-secondary/50"
+              )}
+            >
+              <tab.icon className="h-4 w-4" />
+              <span className="hidden sm:inline">{tab.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* HEADER */}
-      <div className="relative bg-gradient-to-br from-primary via-primary/90 to-emerald-950 pt-12 pb-24 px-5 rounded-b-[2.5rem] shadow-sm overflow-hidden shrink-0">
+      <div className="relative bg-gradient-to-br from-primary via-primary/90 to-emerald-950 pt-6 pb-24 px-5 rounded-b-[2.5rem] shadow-sm overflow-hidden shrink-0 mt-2">
         <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 mix-blend-overlay pointer-events-none" />
         <div className="relative z-10 flex items-center justify-between">
           <div>
@@ -273,7 +303,7 @@ export default function MarketplacePage() {
       </div>
 
       {/* SEARCH CARD */}
-      <div className="relative z-20 px-5 -mt-16 shrink-0">
+      <div className="relative z-20 px-5 -mt-16 shrink-0 mb-6">
         <div className="rounded-[2rem] bg-card p-4 shadow-xl border border-border">
           <div className="relative flex items-center w-full h-12 rounded-xl bg-secondary border border-border focus-within:border-primary/50 transition-all mb-3 overflow-hidden">
             <Search className="absolute left-4 h-5 w-5 text-muted-foreground" />
@@ -290,35 +320,11 @@ export default function MarketplacePage() {
         </div>
       </div>
 
-      {/* SWIPEABLE TABS NAVIGATION */}
-      <div className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-5 py-3 mt-4">
-        <div className="flex bg-secondary/50 rounded-full p-1 border border-border">
-          {[
-            { label: 'Shop', icon: Package },
-            { label: 'Gigs & Services', icon: Briefcase },
-            { label: 'Local Buzz', icon: Flame }
-          ].map((tab, idx) => (
-            <button
-              key={idx}
-              onClick={() => scrollToTab(idx)}
-              className={cn(
-                "flex-1 flex items-center justify-center gap-2 py-2 text-xs font-bold rounded-full transition-all",
-                activeTab === idx ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <tab.icon className="h-4 w-4" />
-              <span className="hidden sm:inline">{tab.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* EMBLA CAROUSEL (SWIPEABLE CONTENT) */}
       <div className="flex-1 overflow-hidden" ref={emblaRef}>
         <div className="flex h-full">
           
           {/* TAB 1: SHOP */}
-          <div className="flex-[0_0_100%] min-w-0 px-5 pt-6 overflow-y-auto">
+          <div className="flex-[0_0_100%] min-w-0 px-5 pt-2 overflow-y-auto">
             {errorMsg && <div className="mb-6 flex items-center gap-2 rounded-xl bg-red-500/10 p-4 text-red-500"><AlertCircle className="h-5 w-5 shrink-0" /><p className="text-sm font-medium">{errorMsg}</p></div>}
             
             {hasSearched ? (
@@ -428,7 +434,7 @@ export default function MarketplacePage() {
           </div>
 
           {/* TAB 2: GIGS & SERVICES */}
-          <div className="flex-[0_0_100%] min-w-0 px-5 pt-6 overflow-y-auto pb-10">
+          <div className="flex-[0_0_100%] min-w-0 px-5 pt-2 overflow-y-auto pb-10">
             <div className="text-center mb-8">
               <div className="mx-auto w-16 h-16 bg-teal-500/10 rounded-full flex items-center justify-center mb-4"><Briefcase className="h-8 w-8 text-teal-500" /></div>
               <h2 className="text-2xl font-black text-foreground">Hire a Pro</h2>
@@ -441,7 +447,7 @@ export default function MarketplacePage() {
           </div>
 
           {/* TAB 3: BUZZ FEED */}
-          <div className="flex-[0_0_100%] min-w-0 px-5 pt-6 overflow-y-auto pb-10">
+          <div className="flex-[0_0_100%] min-w-0 px-5 pt-2 overflow-y-auto pb-10">
             {userProfile && (
               <div className="bg-card border border-border rounded-3xl p-4 shadow-sm mb-6">
                 <form onSubmit={handlePostBuzz} className="flex flex-col gap-3">

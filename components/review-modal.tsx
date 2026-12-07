@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { createBrowserSupabase } from '@/lib/supabase-browser';
-import { Star, X, Loader2 } from 'lucide-react';
+import { Star, X, Loader2, AlertCircle } from 'lucide-react';
 
 export function ReviewModal({ 
   isOpen, 
@@ -57,7 +57,7 @@ export function ReviewModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm">
       <div className="w-full max-w-md rounded-3xl bg-card border border-border p-6 shadow-2xl relative">
         <button onClick={onClose} className="absolute right-4 top-4 p-2 rounded-full hover:bg-secondary transition-colors">
           <X className="h-5 w-5 text-muted-foreground" />
@@ -66,7 +66,7 @@ export function ReviewModal({
         <h2 className="text-2xl font-bold text-foreground mb-2">Write a Review</h2>
         <p className="text-sm text-muted-foreground mb-6">Share your experience with this store.</p>
 
-        {error && <div className="mb-4 p-3 rounded-lg bg-red-500/10 text-red-500 text-sm">{error}</div>}
+        {error && <div className="mb-4 p-3 rounded-lg bg-red-500/10 text-red-500 text-sm flex items-center gap-2"><AlertCircle className="h-4 w-4" />{error}</div>}
 
         <form onSubmit={handleSubmit}>
           {/* Star Rating */}
@@ -78,18 +78,23 @@ export function ReviewModal({
                 onClick={() => setRating(star)}
                 className="p-1 hover:scale-110 transition-transform"
               >
-                <Star className={`h-8 w-8 ${rating >= star ? 'fill-yellow-400 text-yellow-400' : 'text-muted-foreground'}`} />
+                <Star className={`h-8 w-8 ${rating >= star ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground'}`} />
               </button>
             ))}
           </div>
 
           <textarea
-            placeholder="What did you like or dislike?"
+            placeholder="What did you like or dislike about this store?"
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            className="w-full h-32 rounded-xl border border-border bg-background p-4 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 resize-none mb-6"
+            className="w-full h-32 rounded-xl border border-border bg-background p-4 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 resize-none mb-4"
             required
           />
+
+          {/* WARNING MESSAGE */}
+          <div className="mb-6 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 text-xs font-medium leading-relaxed">
+            <strong>Please Note:</strong> Once you submit a review, it cannot be edited. If the store owner wants it removed, they must request approval from the PrimeMart Admin.
+          </div>
 
           <button
             type="submit"

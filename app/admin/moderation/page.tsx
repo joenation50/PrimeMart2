@@ -26,12 +26,53 @@ export default function ModerationPage() {
     fetchReports();
   }, []);
 
-  async function handleAction(reportId: string, newStatus: 'resolved' | 'dismissed') {
-    setActionLoading(reportId);
+  async function handleAction(report: any, newStatus: 'resolved' | 'dismissed') {
+    setActionLoading(report.id);
     const supabase = createBrowserSupabase();
-    await supabase.from('reports').update({ status: newStatus }).eq('id', reportId);
-    setReports(prev => prev.filter(r => r.id !== reportId));
-    setActionLoading(null);
+
+    try {
+      // 1. Update the report status
+      await supabase.from('reports').update({ status: newStatus }).eq('id', report.id);
+
+      // 2. If this is a review deletion request, handle the logic
+      if (report.target_type === 'review') {
+        const { data: review } = await supabase
+          .from('reviews')
+          .select('store_id, reviewer_id')
+          .eq('id', report.target_id)
+          .maybeSingle();
+
+        if (review) {
+          if (newStatus === 'resolved') {
+            // Delete the review
+            await supabase.from('reviews').delete().eq('id', report.target_id);
+            
+            // Send notification to store owner (approved)
+            await supabase.from('notifications').insert({
+              user_id: review.store_id,
+              title: 'Review Deleted',
+              message: `Your request to delete a review has been approved. Reason: ${report.reason}`,
+              is_read: false
+            });
+          } else if (newStatus === 'dismissed') {
+            // Send notification to store owner (denied)
+            await supabase.from('notifications').insert({
+              user_id: review.store_id,
+              title: 'Review Deletion Denied',
+              message: `Your request to delete a review was reviewed and denied by the Admin.`,
+              is_read: false
+            });
+          }
+        }
+      }
+
+      // 3. Remove from UI
+      setReports(prev => prev.filter(r => r.id !== report.id));
+    } catch (err: any) {
+      alert("Error processing action: " + err.message);
+    } finally {
+      setActionLoading(null);
+    }
   }
 
   if (loading) return <div className="flex justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
@@ -54,9 +95,13 @@ export default function ModerationPage() {
             <div key={report.id} className="glass-card rounded-2xl p-6 flex flex-col md:flex-row justify-between gap-6">
               <div className="flex-1">
                 <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold uppercase mb-3 ${
-                  report.target_type === 'general' ? 'bg-blue-500/10 text-blue-500' : 'bg-red-500/10 text-red-500'
+                  report.target_type === 'general' ? 'bg-blue-500/10 text-blue-500' : 
+                  report.target_type === 'review' ? 'bg-amber-500/10 text-amber-500' :
+                  'bg-red-500/10 text-red-500'
                 }`}>
-                  {report.target_type === 'general' ? 'Support / Issue' : report.target_type}
+                  {report.target_type === 'general' ? 'Support / Issue' : 
+                   report.target_type === 'review' ? 'Review Deletion Request' : 
+                   report.target_type}
                 </span>
                 
                 <h3 className="font-bold text-foreground text-lg">Reason: {report.reason}</h3>
@@ -83,20 +128,20 @@ export default function ModerationPage() {
                   </Link>
                 )}
                 
-                <div className="flex gap-2">
+                <div className="flex gap-2 mt-auto">
                   <button 
-                    onClick={() => handleAction(report.id, 'resolved')}
+                    onClick={() => handleAction(report, 'resolved')}
                     disabled={actionLoading === report.id}
                     className="flex-1 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                   >
-                    Resolve
+                    {actionLoading === report.id ? <Loader2 className="h-4 w-4 animate-spin mx-auto" /> : report.target_type === 'review' ? 'Approve Delete' : 'Resolve'}
                   </button>
                   <button 
-                    onClick={() => handleAction(report.id, 'dismissed')}
+                    onClick={() => handleAction(report, 'dismissed')}
                     disabled={actionLoading === report.id}
                     className="flex-1 rounded-xl border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
                   >
-                    Dismiss
+                    {actionLoading === report.id ? <Loader2 className="h-4 w-4 animate-spin mx-auto" /> : 'Dismiss'}
                   </button>
                 </div>
               </div>
