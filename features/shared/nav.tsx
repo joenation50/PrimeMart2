@@ -9,8 +9,7 @@ import {
   Bell, User, LogOut, LayoutDashboard, Heart, Shield, 
   Sun, Moon, Home, Search, MoreHorizontal, 
   ChevronRight, PlusCircle, Sparkles, BarChart, Settings, Star, Flag,
-  Mail, Phone, MessageCircle, Facebook, MessageSquare,
-  Flame, Briefcase
+  Mail, Phone, MessageCircle, Facebook, MessageSquare, Flame, Briefcase
 } from 'lucide-react';
 import { createBrowserSupabase } from '@/lib/supabase-browser';
 import { cn } from '@/lib/utils';
@@ -140,7 +139,7 @@ export function Nav() {
   return (
     <>
       {/* DESKTOP NAV */}
-      <header className="site-nav glass-nav sticky top-0 z-50 w-full hidden md:block">
+      <header className="sticky top-0 z-50 w-full hidden md:block border-b border-border bg-background/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-8">
             <Link href="/" className="flex items-center">
@@ -191,7 +190,6 @@ export function Nav() {
                   <Flag className="h-4 w-4" />
                 </button>
 
-                {/* DESKTOP MESSAGES ICON WITH BADGE */}
                 <Link href="/messages" className="relative flex h-9 w-9 items-center justify-center rounded-full border border-border hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors" title="Messages">
                   <MessageSquare className="h-4 w-4" />
                   {unreadCount > 0 && (
@@ -217,7 +215,7 @@ export function Nav() {
       </header>
 
       {/* MOBILE HEADER */}
-      <header className="site-nav glass-nav sticky top-0 z-40 w-full md:hidden flex h-16 items-center justify-between px-4">
+      <header className="sticky top-0 z-40 w-full md:hidden flex h-16 items-center justify-between px-4 border-b border-border bg-background/80 backdrop-blur-xl">
         <Link href="/" className="flex items-center">
           <Image src="/logo-black.png" alt={SITE_NAME} width={100} height={25} className="h-6 w-auto block dark:hidden" />
           <Image src="/logo-white.png" alt={SITE_NAME} width={100} height={25} className="h-6 w-auto hidden dark:block" />
@@ -227,7 +225,6 @@ export function Nav() {
             <Link href="/signup" className="rounded-full bg-primary px-4 py-1.5 text-xs font-medium text-primary-foreground">Get Started</Link>
           ) : (
             <>
-              {/* MOBILE HEADER MESSAGES ICON WITH BADGE */}
               <Link href="/messages" className="relative flex h-8 w-8 items-center justify-center rounded-full hover:bg-secondary text-foreground">
                 <MessageSquare className="h-5 w-5" />
                 {unreadCount > 0 && (
@@ -266,7 +263,6 @@ export function Nav() {
             {pathname === homeHref && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-primary" />}
           </Link>
 
-          {/* MOBILE DOCK INBOX WITH BADGE */}
           {session ? (
             <Link href="/messages" className={cn("relative flex flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors", pathname.includes('/messages') ? "text-primary" : "text-muted-foreground hover:text-foreground")}>
               <div className="relative">
@@ -369,6 +365,11 @@ export function Nav() {
                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
                       </Link>
 
+                      <Link href="/seller/buzz" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary">
+                        <div className="flex items-center gap-3"><Flame className="h-5 w-5 text-orange-500" /><span className="font-medium">My Store Buzz</span></div>
+                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                      </Link>
+
                       <Link href="/seller/settings" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary">
                         <div className="flex items-center gap-3"><Settings className="h-5 w-5 text-muted-foreground" /><span className="font-medium">Store Settings</span></div>
                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
@@ -377,10 +378,16 @@ export function Nav() {
                   )}
                   
                   {isBuyer && (
-                    <Link href="/buyer/favorites" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary">
-                      <div className="flex items-center gap-3"><Heart className="h-5 w-5 text-muted-foreground" /><span className="font-medium">Saved Items</span></div>
-                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                    </Link>
+                    <>
+                      <Link href="/buyer/favorites" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary">
+                        <div className="flex items-center gap-3"><Heart className="h-5 w-5 text-muted-foreground" /><span className="font-medium">Saved Items</span></div>
+                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                      </Link>
+                      <Link href="/buyer/buzz" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary">
+                        <div className="flex items-center gap-3"><Flame className="h-5 w-5 text-orange-500" /><span className="font-medium">My Buzz Posts</span></div>
+                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                      </Link>
+                    </>
                   )}
 
                   <button onClick={() => { setMenuOpen(false); setShowReportModal(true); }} className="flex w-full items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary text-foreground">
@@ -424,7 +431,7 @@ export function Nav() {
 
 export function Footer() {
   return (
-    <footer className="site-footer border-t border-border bg-background/70 pb-32 md:pb-12 mt-auto backdrop-blur-xl">
+    <footer className="border-t border-border bg-background pb-32 md:pb-12 mt-auto">
       <div className="mx-auto max-w-7xl px-4 py-12 md:py-16">
         
         <div className="grid grid-cols-2 gap-8 md:grid-cols-4 lg:gap-12">
