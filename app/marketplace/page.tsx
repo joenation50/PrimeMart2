@@ -9,7 +9,7 @@ import {
   Search, Bell, Settings, AlertCircle, Package,
   Shirt, Smartphone, Home, Wrench, Car, Tag, CheckCircle2, Store,
   Soup, Flower2, Truck, HeartPulse, BookOpen, Laptop, ArrowRight, Sparkles, TrendingUp, X, SlidersHorizontal,
-  Flame, Briefcase, Send, Image as ImageIcon, Heart, Trash2, MessageSquare, Share2, Repeat2, Loader2
+  Flame, Briefcase, Send, Image as ImageIcon, Heart, MessageSquare, Repeat2, Share2, Loader2
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -98,17 +98,10 @@ export default function MarketplacePage() {
   const [maxPrice, setMaxPrice] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
 
-  // Buzz States
   const [buzzContent, setBuzzContent] = useState('');
   const [buzzImage, setBuzzImage] = useState<File | null>(null);
   const [buzzPreview, setBuzzPreview] = useState<string | null>(null);
   const [postingBuzz, setPostingBuzz] = useState(false);
-  
-  // Comments States
-  const [expandedComments, setExpandedComments] = useState<string | null>(null);
-  const [commentInput, setCommentInput] = useState('');
-  const [commentingId, setCommentingId] = useState<string | null>(null);
-  const [repostingId, setRepostingId] = useState<string | null>(null);
 
   useEffect(() => {
     async function fetchGlobalData() {
@@ -117,7 +110,6 @@ export default function MarketplacePage() {
       
       if (!user) { router.push('/login'); setLoading(false); return; }
 
-      // Added 'id' to the selection to ensure we have userProfile.id
       const { data: profile } = await supabase.from('users').select('id, name, role, seller_profiles(business_name)').eq('id', user.id).single();
       if (profile) setUserProfile(profile);
 
@@ -137,17 +129,19 @@ export default function MarketplacePage() {
 
     async function fetchBuzz() {
       const supabase = createBrowserSupabase();
-      const { data } = await supabase
+      // FIXED THE RELATIONSHIP ERROR HERE BY EXPLICITLY NAMING THE FOREIGN KEYS
+      const { data, error } = await supabase
         .from('buzz_posts')
         .select(`
           *,
-          users(name, verification_level, seller_profiles(business_name, logo_url)),
-          buzz_comments(*, users(name, seller_profiles(business_name, logo_url))),
-          original_post:repost_of(*, users(name, seller_profiles(business_name, logo_url)))
+          users!buzz_posts_user_id_fkey(name, verification_level, seller_profiles(business_name, logo_url)),
+          buzz_comments(*, users!buzz_comments_user_id_fkey(name, seller_profiles(business_name, logo_url))),
+          original_post:buzz_posts!buzz_posts_repost_of_fkey(*, users!buzz_posts_user_id_fkey(name, seller_profiles(business_name, logo_url)))
         `)
         .order('created_at', { ascending: false })
         .limit(20);
         
+      if (error) console.error("Buzz Error:", error);
       setBuzzPosts(data || []);
       setBuzzLoading(false);
     }
@@ -227,17 +221,15 @@ export default function MarketplacePage() {
         if (data.secure_url) uploadedImageUrl = data.secure_url;
       }
 
-      // Added error handling to catch why it fails silently
       const { data: newPost, error } = await supabase.from('buzz_posts').insert({
         user_id: userProfile.id,
         content: buzzContent.trim(),
         image_url: uploadedImageUrl,
-        repost_of: null // Explicitly set to null for normal posts
-      }).select(`*, users(name, verification_level, seller_profiles(business_name, logo_url))`).single();
+        repost_of: null 
+      }).select(`*, users!buzz_posts_user_id_fkey(name, verification_level, seller_profiles(business_name, logo_url))`).single();
 
       if (error) {
         alert("Failed to post: " + error.message);
-        console.error("Buzz Error:", error);
       } else if (newPost) {
         setBuzzPosts([newPost, ...buzzPosts]);
         setBuzzContent('');
@@ -249,91 +241,6 @@ export default function MarketplacePage() {
     } finally {
       setPostingBuzz(false);
     }
-  }
-
-  async function handleDeleteBuzz(postId: string) {
-    if (!confirm('Are you sure you want to delete this post?')) return;
-    const supabase = createBrowserSupabase();
-    const { error } = await supabase.from('buzz_posts').delete().eq('id', postId);
-    if (error) alert("Failed to delete: " + error.message);
-    else setBuzzPosts(prev => prev.filter(p => p.id !== postId));
-  }
-
-  async function handleComment(postId: string) {
-    if (!commentInput.trim() || !userProfile) return;
-    setCommentingId(postId);
-    const supabase = createBrowserSupabase();
-
-    const { data: newComment, error } = await supabase.from('buzz_comments').insert({
-      post_id: postId,
-      user_id: userProfile.id,
-      content: commentInput.trim()
-    }).select(`*, users(name, seller_profiles(business_name, logo_url))`).single();
-
-    if (error) {
-      alert("Failed to comment: " + error.message);
-    } else if (newComment) {
-      setBuzzPosts(prev => prev.map(p => {
-        if (p.id === postId) {
-          return { ...p, buzz_comments: [...(p.buzz_comments || []), newComment] };
-        }
-        return p;
-      }));
-      setCommentInput('');
-    }
-    setCommentingId(null);
-  }
-
-  async function handleDeleteComment(postId: string, commentId: string) {
-    if (!confirm('Delete this comment?')) return;
-    const supabase = createBrowserSupabase();
-    await supabase.from('buzz_comments').delete().eq('id', commentId);
-    
-    setBuzzPosts(prev => prev.map(p => {
-      if (p.id === postId) {
-        return { ...p, buzz_comments: p.buzz_comments.filter((c: any) => c.id !== commentId) };
-      }
-      return p;
-    }));
-  }
-
-  async function handleRepost(originalPost: any) {
-    if (!userProfile) return;
-    setRepostingId(originalPost.id);
-    const supabase = createBrowserSupabase();
-
-    const { data: repost, error } = await supabase.from('buzz_posts').insert({
-      user_id: userProfile.id,
-      content: originalPost.content,
-      image_url: originalPost.image_url,
-      repost_of: originalPost.id // Point to original
-    }).select(`*, users(name, verification_level, seller_profiles(business_name, logo_url)), original_post:repost_of(*, users(name, seller_profiles(business_name, logo_url)))`).single();
-
-    if (error) {
-      alert("Failed to repost: " + error.message);
-    } else if (repost) {
-      setBuzzPosts([repost, ...buzzPosts]);
-    }
-    setRepostingId(null);
-  }
-
-  async function handleShare(post: any) {
-    const text = post.content || 'Check out this post on PrimeMart!';
-    const url = `${window.location.origin}/marketplace?tab=buzz&post=${post.id}`;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: 'PrimeMart Buzz', text: text, url: url });
-      } else {
-        await navigator.clipboard.writeText(`${text}\n\n${url}`);
-        alert('Post copied to clipboard!');
-      }
-    } catch (err) {}
-  }
-
-  function handleCategoryClick(categoryName: string) {
-    setSearchQuery(''); 
-    setActiveCategory(categoryName); 
-    scrollToTab(0);
   }
 
   function clearFilters() {
@@ -363,56 +270,46 @@ export default function MarketplacePage() {
   return (
     <div className="min-h-screen bg-background pb-32 transition-colors duration-300 flex flex-col">
       
-      <div className="px-5 pt-4 pb-2 shrink-0">
-        <div className="flex bg-card/60 backdrop-blur-xl border border-white/20 dark:border-white/10 shadow-lg rounded-full p-1.5">
-          {[
-            { label: 'Shop', icon: Package },
-            { label: 'Gigs & Services', icon: Briefcase },
-            { label: 'Local Buzz', icon: Flame }
-          ].map((tab, idx) => (
-            <button
-              key={idx}
-              onClick={() => scrollToTab(idx)}
-              className={cn(
-                "flex-1 flex items-center justify-center gap-2 py-2.5 text-xs font-bold rounded-full transition-all",
-                activeTab === idx ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground hover:bg-secondary/50"
-              )}
-            >
-              <tab.icon className="h-4 w-4" />
-              <span className="hidden sm:inline">{tab.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+      {/* CYLINDRICAL FLOATING HEADER */}
+      <div className="sticky top-0 z-50 pt-2 pb-2 px-4 bg-background/90 backdrop-blur-md">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
+          
+          {/* Left Icons */}
+          <div className="flex items-center gap-2 bg-card/60 backdrop-blur-xl border border-border/50 rounded-full p-1.5 shadow-sm">
+            <Link href="/buyer/account" className="p-2 text-muted-foreground hover:text-foreground transition-colors"><Settings className="h-5 w-5" /></Link>
+            <Link href="/buyer/notifications" className="relative p-2 text-muted-foreground hover:text-foreground transition-colors">
+              <Bell className="h-5 w-5" />
+              <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-red-500"></span>
+            </Link>
+          </div>
 
-      <div className="relative bg-gradient-to-br from-primary via-primary/90 to-emerald-950 pt-6 pb-24 px-5 rounded-b-[2.5rem] shadow-sm overflow-hidden shrink-0 mt-2">
-        <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 mix-blend-overlay pointer-events-none" />
-        <div className="relative z-10 flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-black text-white tracking-tight flex items-center gap-2">Hi, {greetingName} <span className="text-2xl">👋</span></h1>
-            <p className="text-sm text-white/80 mt-1 font-medium">What are you looking for today?</p>
+          {/* Center Tabs (Sticky) */}
+          <div className="flex-1 max-w-md bg-card/60 backdrop-blur-xl border border-border/50 rounded-full p-1 shadow-sm flex items-center">
+            {[
+              { label: 'Shop', icon: Package },
+              { label: 'Gigs', icon: Briefcase },
+              { label: 'Buzz', icon: Flame }
+            ].map((tab, idx) => (
+              <button
+                key={idx}
+                onClick={() => scrollToTab(idx)}
+                className={cn(
+                  "flex-1 flex items-center justify-center gap-2 py-2 text-xs font-bold rounded-full transition-all",
+                  activeTab === idx ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <tab.icon className="h-4 w-4" />
+                <span className="hidden sm:inline">{tab.label}</span>
+              </button>
+            ))}
           </div>
-          <div className="flex items-center gap-3">
-            <Link href="/buyer/account" className="p-2.5 rounded-full bg-white/10 border border-white/20 text-white hover:bg-white/20 transition-all backdrop-blur-md shadow-sm"><Settings className="h-5 w-5" /></Link>
-            <Link href="/buyer/notifications" className="relative p-2.5 rounded-full bg-white/10 border border-white/20 text-white hover:bg-white/20 transition-all backdrop-blur-md shadow-sm"><Bell className="h-5 w-5" /><span className="absolute top-1.5 right-2 h-2 w-2 rounded-full bg-red-500 border-2 border-emerald-600"></span></Link>
-          </div>
-        </div>
-      </div>
 
-      <div className="relative z-20 px-5 -mt-16 shrink-0 mb-6">
-        <div className="rounded-[2rem] bg-card p-4 shadow-xl border border-border">
-          <div className="relative flex items-center w-full h-12 rounded-xl bg-secondary border border-border focus-within:border-primary/50 transition-all mb-3 overflow-hidden">
-            <Search className="absolute left-4 h-5 w-5 text-muted-foreground" />
-            <input type="text" placeholder="Search products, services, or stores..." value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); setActiveCategory('All'); scrollToTab(0); }} className="w-full h-full bg-transparent pl-12 pr-10 text-foreground placeholder:text-muted-foreground focus:outline-none text-sm font-medium" />
-            {searchQuery && <button onClick={() => setSearchQuery('')} className="absolute right-3 p-1.5 rounded-full bg-border/50 text-muted-foreground hover:bg-border transition-colors"><X className="h-3.5 w-3.5" /></button>}
+          {/* Right Logo in its own bar */}
+          <div className="bg-card/60 backdrop-blur-xl border border-border/50 rounded-full px-4 py-2 shadow-sm shrink-0">
+             <span className="font-black text-foreground tracking-tight text-lg hidden sm:block">PrimeMart</span>
+             <span className="font-black text-foreground tracking-tight text-lg block sm:hidden">PM</span>
           </div>
-          <div className="flex gap-2 items-center">
-            <div className="flex-1 flex gap-2">
-              <input type="number" placeholder="Min ₦" value={minPrice} onChange={(e) => setMinPrice(e.target.value)} className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary/50" />
-              <input type="number" placeholder="Max ₦" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary/50" />
-            </div>
-            <button onClick={performSearch} className="shrink-0 flex items-center justify-center h-[42px] w-[42px] rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-all shadow-sm"><SlidersHorizontal className="h-5 w-5" /></button>
-          </div>
+
         </div>
       </div>
 
@@ -420,269 +317,228 @@ export default function MarketplacePage() {
         <div className="flex h-full">
           
           {/* TAB 1: SHOP */}
-          <div className="flex-[0_0_100%] min-w-0 px-5 pt-2 overflow-y-auto">
-            {errorMsg && <div className="mb-6 flex items-center gap-2 rounded-xl bg-red-500/10 p-4 text-red-500"><AlertCircle className="h-5 w-5 shrink-0" /><p className="text-sm font-medium">{errorMsg}</p></div>}
-            
-            {hasSearched ? (
-              <div className="space-y-10">
-                {searchedSellers.length > 0 && (
-                  <div>
-                    <div className="flex items-center gap-2 mb-4"><Store className="h-5 w-5 text-primary" /><h2 className="text-lg font-bold text-foreground">Matching Stores</h2></div>
-                    <div className="flex gap-4 overflow-x-auto pb-4 [scrollbar-width:none]">
-                      {searchedSellers.map((seller) => {
-                        const storeName = seller.seller_profiles?.business_name || seller.name;
-                        return (
-                          <Link key={seller.id} href={`/store/${seller.store_slug || seller.seller_code}`} className="w-[140px] shrink-0 flex flex-col items-center justify-center rounded-2xl bg-card border border-border p-5 text-center shadow-sm">
-                            <div className="relative mb-3 h-16 w-16 overflow-hidden rounded-full bg-secondary flex items-center justify-center border border-border">{seller.seller_profiles?.logo_url ? <Image src={seller.seller_profiles.logo_url} alt={storeName} fill className="object-cover" /> : <Store className="h-6 w-6 text-muted-foreground" />}</div>
-                            <div className="flex items-center justify-center gap-1 w-full mb-1"><h3 className="font-bold text-foreground text-[13px] truncate max-w-[90px]">{storeName}</h3>{seller.verification_level === 'verified' && <CheckCircle2 className="h-3.5 w-3.5 text-primary" />}</div>
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-                <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-2"><Package className="h-5 w-5 text-primary" /><h2 className="text-lg font-bold text-foreground">{activeCategory !== 'All' ? `Best in ${activeCategory}` : 'Matching Products'}</h2></div>
-                    <button onClick={clearFilters} className="text-xs font-bold text-muted-foreground hover:text-foreground bg-secondary px-3 py-1.5 rounded-lg border border-border">Clear Filters</button>
-                  </div>
-                  {loading ? <SkeletonGrid count={4} /> : shopListings.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center rounded-[2rem] border border-border bg-card py-20 px-6 text-center shadow-sm"><Search className="h-10 w-10 text-muted-foreground opacity-50 mb-4" /><h3 className="text-xl font-black text-foreground mb-2">No results</h3><p className="text-sm text-muted-foreground">Try different keywords.</p></div>
-                  ) : <ListingGrid listings={shopListings} />}
+          <div className="flex-[0_0_100%] min-w-0 overflow-y-auto">
+            {/* SHOP CUSTOM LAYOUT */}
+            <div className="relative bg-gradient-to-br from-primary via-primary/90 to-emerald-950 pt-10 pb-24 px-5 rounded-b-[2.5rem] shadow-sm overflow-hidden shrink-0">
+              <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 mix-blend-overlay pointer-events-none" />
+              <div className="relative z-10 max-w-2xl mx-auto text-center">
+                <h1 className="text-3xl font-black text-white tracking-tight mb-2">Hi, {greetingName} 👋</h1>
+                <p className="text-sm text-white/80 font-medium mb-6">What are you shopping for today?</p>
+                
+                {/* Shop Search Bar */}
+                <div className="relative flex items-center w-full h-14 rounded-2xl bg-white shadow-xl border-none mb-3 overflow-hidden">
+                  <Search className="absolute left-4 h-5 w-5 text-zinc-400" />
+                  <input type="text" placeholder="Search products or stores..." value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); setActiveCategory('All'); }} className="w-full h-full bg-transparent pl-12 pr-10 text-zinc-900 placeholder:text-zinc-400 focus:outline-none text-sm font-medium" />
+                  {searchQuery && <button onClick={() => setSearchQuery('')} className="absolute right-3 p-1.5 rounded-full bg-zinc-100 text-zinc-500 hover:bg-zinc-200 transition-colors"><X className="h-3.5 w-3.5" /></button>}
+                </div>
+                <div className="flex gap-2">
+                  <input type="number" placeholder="Min ₦" value={minPrice} onChange={(e) => setMinPrice(e.target.value)} className="w-full rounded-xl border-none bg-white/20 backdrop-blur-md px-4 py-3 text-sm text-white placeholder:text-white/70 outline-none" />
+                  <input type="number" placeholder="Max ₦" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} className="w-full rounded-xl border-none bg-white/20 backdrop-blur-md px-4 py-3 text-sm text-white placeholder:text-white/70 outline-none" />
+                  <button onClick={performSearch} className="shrink-0 flex items-center justify-center h-[46px] w-[46px] rounded-xl bg-black text-white hover:bg-zinc-800 transition-all shadow-sm"><SlidersHorizontal className="h-5 w-5" /></button>
                 </div>
               </div>
-            ) : (
-              <div className="space-y-12 pb-10">
-                {banners.length > 0 && (
-                  <div className="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-4 [scrollbar-width:none]">
-                    {banners.map((banner) => (
-                      <Link key={banner.id} href={banner.cta_url || '/marketplace'} className="group relative flex h-[180px] w-[90%] sm:w-full shrink-0 snap-center overflow-hidden rounded-3xl bg-card border border-border shadow-sm">
-                        {banner.image_url && <Image src={banner.image_url} alt={banner.headline} fill className="object-cover opacity-90" />}
-                        <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/60 to-transparent" />
-                        <div className="relative z-10 flex flex-col justify-center p-6 sm:p-8 w-[85%] sm:w-3/4"><h2 className="text-2xl font-black text-white leading-tight">{banner.headline}</h2>{banner.subtext && <p className="mt-2 text-sm text-zinc-200 line-clamp-2">{banner.subtext}</p>}</div>
-                      </Link>
-                    ))}
-                  </div>
-                )}
+            </div>
 
-                {userProfile?.role === 'buyer' && (
-                  <div className="relative w-full overflow-hidden rounded-[2rem] bg-card border border-border shadow-sm">
-                    <div className="relative z-10 flex flex-col sm:flex-row items-center justify-between p-6 sm:p-8 gap-6">
-                      <div className="flex-1 text-center sm:text-left"><h2 className="text-2xl font-black text-foreground mb-2 flex items-center justify-center sm:justify-start gap-2"><Sparkles className="h-5 w-5 text-primary" /> Start selling on PrimeMart</h2><p className="text-sm text-muted-foreground">Get your own store, custom link, and WhatsApp checkout.</p></div>
-                      <Link href="/seller/paywall" className="rounded-xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground hover:bg-primary/90 flex items-center gap-2 shadow-sm">View Plans <ArrowRight className="h-4 w-4" /></Link>
+            <div className="px-5 -mt-12 max-w-4xl mx-auto space-y-12 pb-10">
+              {errorMsg && <div className="flex items-center gap-2 rounded-xl bg-red-500/10 p-4 text-red-500"><AlertCircle className="h-5 w-5 shrink-0" /><p className="text-sm font-medium">{errorMsg}</p></div>}
+              
+              {hasSearched ? (
+                <div className="space-y-10 pt-4">
+                  {searchedSellers.length > 0 && (
+                    <div>
+                      <div className="flex items-center gap-2 mb-4"><Store className="h-5 w-5 text-primary" /><h2 className="text-lg font-bold text-foreground">Matching Stores</h2></div>
+                      <div className="flex gap-4 overflow-x-auto pb-4 [scrollbar-width:none]">
+                        {searchedSellers.map((seller) => {
+                          const storeName = seller.seller_profiles?.business_name || seller.name;
+                          return (
+                            <Link key={seller.id} href={`/store/${seller.store_slug || seller.seller_code}`} className="w-[140px] shrink-0 flex flex-col items-center justify-center rounded-2xl bg-card border border-border p-5 text-center shadow-sm">
+                              <div className="relative mb-3 h-16 w-16 overflow-hidden rounded-full bg-secondary flex items-center justify-center border border-border">{seller.seller_profiles?.logo_url ? <Image src={seller.seller_profiles.logo_url} alt={storeName} fill className="object-cover" /> : <Store className="h-6 w-6 text-muted-foreground" />}</div>
+                              <div className="flex items-center justify-center gap-1 w-full mb-1"><h3 className="font-bold text-foreground text-[13px] truncate max-w-[90px]">{storeName}</h3>{seller.verification_level === 'verified' && <CheckCircle2 className="h-3.5 w-3.5 text-primary" />}</div>
+                            </Link>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                )}
-
-                {categories.length > 0 && (
+                  )}
                   <div>
-                    <h2 className="text-xl font-bold text-foreground mb-5 tracking-tight">Browse Categories</h2>
-                    <div className="grid grid-cols-4 gap-y-6 gap-x-3">
-                      {categories.map((cat) => {
-                        const { icon: Icon, color, bg } = getCategoryStyle(cat.name);
-                        return (
-                          <button key={cat.id} onClick={() => handleCategoryClick(cat.name)} className="flex flex-col items-center gap-2 group">
-                            <div className={cn("flex h-16 w-16 items-center justify-center rounded-2xl transition-all bg-card border border-border group-hover:border-primary/30 shadow-sm", bg)}><Icon className={cn("h-7 w-7", color)} strokeWidth={2.5} /></div>
-                            <span className="text-[11px] font-bold text-center truncate w-full px-1 text-foreground">{cat.name}</span>
-                          </button>
-                        );
-                      })}
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center gap-2"><Package className="h-5 w-5 text-primary" /><h2 className="text-lg font-bold text-foreground">{activeCategory !== 'All' ? `Best in ${activeCategory}` : 'Matching Products'}</h2></div>
+                      <button onClick={clearFilters} className="text-xs font-bold text-muted-foreground hover:text-foreground bg-secondary px-3 py-1.5 rounded-lg border border-border">Clear Filters</button>
                     </div>
+                    {loading ? <SkeletonGrid count={4} /> : shopListings.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center rounded-[2rem] border border-border bg-card py-20 px-6 text-center shadow-sm"><Search className="h-10 w-10 text-muted-foreground opacity-50 mb-4" /><h3 className="text-xl font-black text-foreground mb-2">No results</h3><p className="text-sm text-muted-foreground">Try different keywords.</p></div>
+                    ) : <ListingGrid listings={shopListings} />}
                   </div>
-                )}
-
-                {trendingListings.length > 0 && (
-                  <div>
-                    <h2 className="text-xl font-bold text-foreground mb-4 flex items-center gap-2 tracking-tight"><TrendingUp className="h-5 w-5 text-orange-500" /> Trending Now</h2>
-                    <AutoScrollRow items={trendingListings} />
-                  </div>
-                )}
-
-                {verifiedSellers.length > 0 && (
-                  <div>
-                    <h2 className="text-xl font-bold text-foreground mb-4 flex items-center gap-2 tracking-tight"><CheckCircle2 className="h-5 w-5 text-primary" /> Verified Sellers</h2>
-                    <div className="flex gap-4 overflow-x-auto pb-4 [scrollbar-width:none]">
-                      {verifiedSellers.map((seller) => (
-                        <Link key={seller.id} href={`/store/${seller.store_slug || seller.seller_code}`} className="w-[140px] shrink-0 flex flex-col items-center justify-center rounded-2xl bg-card border border-border p-5 text-center shadow-sm">
-                          <div className="relative mb-3 h-16 w-16 overflow-hidden rounded-full bg-secondary flex items-center justify-center border-2 border-primary/20">{seller.seller_profiles?.logo_url ? <Image src={seller.seller_profiles.logo_url} alt="Store" fill className="object-cover" /> : <Store className="h-6 w-6 text-muted-foreground" />}</div>
-                          <h3 className="font-bold text-foreground text-[13px] truncate max-w-[90px] mb-1">{seller.seller_profiles?.business_name || seller.name}</h3>
+                </div>
+              ) : (
+                <>
+                  {banners.length > 0 && (
+                    <div className="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-4 [scrollbar-width:none]">
+                      {banners.map((banner) => (
+                        <Link key={banner.id} href={banner.cta_url || '/marketplace'} className="group relative flex h-[180px] w-[90%] sm:w-full shrink-0 snap-center overflow-hidden rounded-3xl bg-card border border-border shadow-sm">
+                          {banner.image_url && <Image src={banner.image_url} alt={banner.headline} fill className="object-cover opacity-90" />}
+                          <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/60 to-transparent" />
+                          <div className="relative z-10 flex flex-col justify-center p-6 sm:p-8 w-[85%] sm:w-3/4"><h2 className="text-2xl font-black text-white leading-tight">{banner.headline}</h2>{banner.subtext && <p className="mt-2 text-sm text-zinc-200 line-clamp-2">{banner.subtext}</p>}</div>
                         </Link>
                       ))}
                     </div>
-                  </div>
-                )}
+                  )}
 
-                {loading ? <SkeletonGrid count={4} /> : (
-                  <>
-                    {recommended.length > 0 && (
-                      <div><h2 className="text-xl font-bold text-foreground mb-4 tracking-tight">Recommended for you</h2><AutoScrollRow items={recommended} /></div>
-                    )}
-                    {Object.entries(groupedListings).map(([category, items]) => (
-                      <div key={category}>
-                        <div className="flex items-center justify-between mb-4"><h2 className="text-xl font-bold text-foreground tracking-tight">Best in {category}</h2><button onClick={() => handleCategoryClick(category)} className="text-sm font-bold text-primary flex items-center gap-1 hover:underline">See all <ArrowRight className="h-4 w-4" /></button></div>
-                        <AutoScrollRow items={items as any[]} />
+                  {userProfile?.role === 'buyer' && (
+                    <div className="relative w-full overflow-hidden rounded-[2rem] bg-card border border-border shadow-sm">
+                      <div className="relative z-10 flex flex-col sm:flex-row items-center justify-between p-6 sm:p-8 gap-6">
+                        <div className="flex-1 text-center sm:text-left"><h2 className="text-2xl font-black text-foreground mb-2 flex items-center justify-center sm:justify-start gap-2"><Sparkles className="h-5 w-5 text-primary" /> Start selling on PrimeMart</h2><p className="text-sm text-muted-foreground">Get your own store, custom link, and WhatsApp checkout.</p></div>
+                        <Link href="/seller/paywall" className="rounded-xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground hover:bg-primary/90 flex items-center gap-2 shadow-sm">View Plans <ArrowRight className="h-4 w-4" /></Link>
                       </div>
-                    ))}
-                  </>
-                )}
-              </div>
-            )}
+                    </div>
+                  )}
+
+                  {categories.length > 0 && (
+                    <div>
+                      <h2 className="text-xl font-bold text-foreground mb-5 tracking-tight">Browse Categories</h2>
+                      <div className="grid grid-cols-4 gap-y-6 gap-x-3">
+                        {categories.map((cat) => {
+                          const { icon: Icon, color, bg } = getCategoryStyle(cat.name);
+                          return (
+                            <button key={cat.id} onClick={() => { setActiveCategory(cat.name); scrollToTab(0); }} className="flex flex-col items-center gap-2 group">
+                              <div className={cn("flex h-16 w-16 items-center justify-center rounded-2xl transition-all bg-card border border-border group-hover:border-primary/30 shadow-sm", bg)}><Icon className={cn("h-7 w-7", color)} strokeWidth={2.5} /></div>
+                              <span className="text-[11px] font-bold text-center truncate w-full px-1 text-foreground">{cat.name}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {trendingListings.length > 0 && (
+                    <div>
+                      <h2 className="text-xl font-bold text-foreground mb-4 flex items-center gap-2 tracking-tight"><TrendingUp className="h-5 w-5 text-orange-500" /> Trending Now</h2>
+                      <AutoScrollRow items={trendingListings} />
+                    </div>
+                  )}
+
+                  {loading ? <SkeletonGrid count={4} /> : (
+                    <>
+                      {recommended.length > 0 && (
+                        <div><h2 className="text-xl font-bold text-foreground mb-4 tracking-tight">Recommended for you</h2><AutoScrollRow items={recommended} /></div>
+                      )}
+                      {Object.entries(groupedListings).map(([category, items]) => (
+                        <div key={category}>
+                          <div className="flex items-center justify-between mb-4"><h2 className="text-xl font-bold text-foreground tracking-tight">Best in {category}</h2><button onClick={() => { setActiveCategory(category); scrollToTab(0); }} className="text-sm font-bold text-primary flex items-center gap-1 hover:underline">See all <ArrowRight className="h-4 w-4" /></button></div>
+                          <AutoScrollRow items={items as any[]} />
+                        </div>
+                      ))}
+                    </>
+                  )}
+                </>
+              )}
+            </div>
           </div>
 
           {/* TAB 2: GIGS & SERVICES */}
-          <div className="flex-[0_0_100%] min-w-0 px-5 pt-2 overflow-y-auto pb-10">
-            <div className="text-center mb-8">
-              <div className="mx-auto w-16 h-16 bg-teal-500/10 rounded-full flex items-center justify-center mb-4"><Briefcase className="h-8 w-8 text-teal-500" /></div>
-              <h2 className="text-2xl font-black text-foreground">Hire a Pro</h2>
-              <p className="text-sm text-muted-foreground max-w-xs mx-auto mt-2">Find trusted freelancers, artisans, and service providers near you.</p>
+          <div className="flex-[0_0_100%] min-w-0 overflow-y-auto bg-zinc-950">
+            {/* GIGS CUSTOM LAYOUT */}
+            <div className="relative pt-12 pb-16 px-5 overflow-hidden">
+              <div className="absolute top-0 right-0 w-64 h-64 bg-teal-500/20 blur-[100px] rounded-full" />
+              <div className="absolute bottom-0 left-0 w-64 h-64 bg-blue-500/20 blur-[100px] rounded-full" />
+              
+              <div className="relative z-10 max-w-2xl mx-auto">
+                <div className="flex items-center gap-3 mb-2">
+                  <Briefcase className="h-6 w-6 text-teal-400" />
+                  <h1 className="text-3xl font-black text-white tracking-tight">Hire a Pro</h1>
+                </div>
+                <p className="text-sm text-zinc-400 font-medium mb-8">Find trusted freelancers, artisans, and services.</p>
+                
+                <div className="relative flex items-center w-full h-14 rounded-full bg-white/5 border border-white/10 backdrop-blur-md mb-6 overflow-hidden">
+                  <Search className="absolute left-5 h-5 w-5 text-zinc-400" />
+                  <input type="text" placeholder="Search for a service..." value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); }} className="w-full h-full bg-transparent pl-14 pr-10 text-white placeholder:text-zinc-500 focus:outline-none text-sm font-medium" />
+                </div>
+              </div>
             </div>
-            
-            {loading ? <SkeletonGrid count={4} /> : gigsListings.length === 0 ? (
-               <div className="text-center py-20 text-muted-foreground"><Briefcase className="h-12 w-12 mx-auto mb-3 opacity-20" /><p>No services listed yet.</p></div>
-            ) : <ListingGrid listings={gigsListings} />}
+
+            <div className="px-5 max-w-4xl mx-auto pb-10 -mt-6">
+              {loading ? <SkeletonGrid count={4} /> : gigsListings.length === 0 ? (
+                 <div className="text-center py-20 text-zinc-500"><Briefcase className="h-12 w-12 mx-auto mb-3 opacity-20" /><p>No services listed yet.</p></div>
+              ) : <ListingGrid listings={gigsListings} />}
+            </div>
           </div>
 
           {/* TAB 3: BUZZ FEED */}
-          <div className="flex-[0_0_100%] min-w-0 px-5 pt-2 overflow-y-auto pb-10">
-            {userProfile && (
-              <div className="bg-card border border-border rounded-3xl p-4 shadow-sm mb-6">
-                <form onSubmit={handlePostBuzz} className="flex flex-col gap-3">
-                  <textarea value={buzzContent} onChange={(e) => setBuzzContent(e.target.value)} placeholder="Share a business update, restock alert, or ask a question..." className="w-full bg-transparent resize-none outline-none text-foreground placeholder:text-muted-foreground min-h-[60px] text-sm" />
-                  {buzzPreview && <div className="relative w-full h-32 rounded-xl overflow-hidden border border-border"><Image src={buzzPreview} alt="Preview" fill className="object-cover" /><button type="button" onClick={() => { setBuzzImage(null); setBuzzPreview(null); }} className="absolute top-2 right-2 bg-black/50 text-white p-1 rounded-full"><X className="h-4 w-4" /></button></div>}
-                  <div className="flex items-center justify-between border-t border-border pt-3">
-                    <label className="cursor-pointer p-2 rounded-full hover:bg-secondary text-primary"><ImageIcon className="h-5 w-5" /><input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setBuzzImage(f); setBuzzPreview(URL.createObjectURL(f)); } }} /></label>
-                    <button type="submit" disabled={postingBuzz || (!buzzContent.trim() && !buzzImage)} className="flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">{postingBuzz ? <Sparkles className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Post</button>
-                  </div>
-                </form>
-              </div>
-            )}
-            
-            {buzzLoading ? <div className="flex justify-center py-10"><Sparkles className="h-6 w-6 animate-spin text-primary" /></div> : buzzPosts.length === 0 ? (
-              <div className="text-center py-20 text-muted-foreground"><Flame className="h-12 w-12 mx-auto mb-3 opacity-20" /><p>Nothing here yet. Start the buzz!</p></div>
-            ) : (
-              <div className="space-y-4">
-                {buzzPosts.map(post => {
-                  const pProfile = Array.isArray(post.users?.seller_profiles) ? post.users.seller_profiles[0] : post.users?.seller_profiles;
-                  const isMyPost = userProfile.id === post.user_id;
-                  const isRepost = !!post.repost_of;
-
-                  // If it's a repost, use the original post's data for display
-                  const displayProfile = isRepost && post.original_post ? 
-                    (Array.isArray(post.original_post.users?.seller_profiles) ? post.original_post.users.seller_profiles[0] : post.original_post.users?.seller_profiles) 
-                    : pProfile;
-                  const displayName = displayProfile?.business_name || (isRepost ? post.original_post?.users?.name : post.users?.name);
-                  const displayContent = isRepost ? post.original_post?.content : post.content;
-                  const displayImage = isRepost ? post.original_post?.image_url : post.image_url;
-                  const displayDate = isRepost ? post.original_post?.created_at : post.created_at;
-
-                  return (
-                    <div key={post.id} className="bg-card border border-border rounded-3xl p-5 shadow-sm">
-                      {isRepost && (
-                        <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground mb-3">
-                          <Repeat2 className="h-4 w-4" /> Reposted by {pProfile?.business_name || post.users?.name}
-                        </div>
-                      )}
-
-                      <div className="flex items-center gap-3 mb-3">
-                        <div className="relative h-10 w-10 rounded-full bg-secondary flex items-center justify-center overflow-hidden border border-border">
-                          {displayProfile?.logo_url ? <Image src={displayProfile.logo_url} alt="User" fill className="object-cover" /> : <span className="font-bold text-muted-foreground">{displayName?.charAt(0)}</span>}
-                        </div>
-                        <div>
-                          <h3 className="font-bold text-foreground text-sm flex items-center gap-1">
-                            {displayName} {post.users?.verification_level === 'verified' && <CheckCircle2 className="h-3 w-3 text-primary" />}
-                          </h3>
-                          <p className="text-[10px] text-muted-foreground">{formatDate(displayDate)}</p>
-                        </div>
-                      </div>
-                      
-                      <p className="text-sm text-foreground whitespace-pre-wrap mb-3">{displayContent}</p>
-                      {displayImage && <div className="relative w-full aspect-video rounded-xl overflow-hidden mb-3 border border-border"><Image src={displayImage} alt="Buzz" fill className="object-cover" /></div>}
-                      
-                      {/* ACTIONS BAR */}
+          <div className="flex-[0_0_100%] min-w-0 overflow-y-auto bg-background">
+            {/* BUZZ CUSTOM LAYOUT */}
+            <div className="relative pt-10 pb-8 px-5 border-b border-border/50 bg-gradient-to-b from-orange-500/10 to-transparent">
+              <div className="max-w-2xl mx-auto">
+                <h1 className="text-2xl font-black text-foreground flex items-center gap-2 mb-2">
+                  <Flame className="h-6 w-6 text-orange-500" /> Local Buzz
+                </h1>
+                <p className="text-sm text-muted-foreground mb-4">See what's happening in your community.</p>
+                
+                {userProfile && (
+                  <div className="bg-card border border-border rounded-2xl p-4 shadow-sm mt-6">
+                    <form onSubmit={handlePostBuzz} className="flex flex-col gap-3">
+                      <textarea value={buzzContent} onChange={(e) => setBuzzContent(e.target.value)} placeholder="Share an update or ask a question..." className="w-full bg-transparent resize-none outline-none text-foreground placeholder:text-muted-foreground min-h-[60px] text-sm" />
+                      {buzzPreview && <div className="relative w-full h-32 rounded-xl overflow-hidden border border-border"><Image src={buzzPreview} alt="Preview" fill className="object-cover" /><button type="button" onClick={() => { setBuzzImage(null); setBuzzPreview(null); }} className="absolute top-2 right-2 bg-black/50 text-white p-1 rounded-full"><X className="h-4 w-4" /></button></div>}
                       <div className="flex items-center justify-between border-t border-border pt-3">
-                        <div className="flex items-center gap-4">
-                          <button 
-                            onClick={() => setExpandedComments(expandedComments === post.id ? null : post.id)}
-                            className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-primary transition-colors"
-                          >
-                            <MessageSquare className="h-4 w-4" /> {post.buzz_comments?.length || 0}
-                          </button>
-                          
-                          <button 
-                            onClick={() => handleRepost(post)}
-                            disabled={repostingId === post.id || isMyPost}
-                            className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-green-500 transition-colors disabled:opacity-50"
-                          >
-                            {repostingId === post.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Repeat2 className="h-4 w-4" />}
-                          </button>
-
-                          <button 
-                            onClick={() => handleShare(post)}
-                            className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-blue-500 transition-colors"
-                          >
-                            <Share2 className="h-4 w-4" />
-                          </button>
-                        </div>
-
-                        {isMyPost && (
-                          <button onClick={() => handleDeleteBuzz(post.id)} className="p-1.5 text-red-500 hover:bg-red-500/10 rounded-md transition-colors" title="Delete Post">
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        )}
+                        <label className="cursor-pointer p-2 rounded-full hover:bg-secondary text-primary"><ImageIcon className="h-5 w-5" /><input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setBuzzImage(f); setBuzzPreview(URL.createObjectURL(f)); } }} /></label>
+                        <button type="submit" disabled={postingBuzz || (!buzzContent.trim() && !buzzImage)} className="flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">{postingBuzz ? <Sparkles className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Post</button>
                       </div>
+                    </form>
+                  </div>
+                )}
+              </div>
+            </div>
 
-                      {/* COMMENTS SECTION */}
-                      {expandedComments === post.id && (
-                        <div className="mt-4 pt-4 border-t border-border">
-                          {/* Comment Input */}
-                          <div className="flex items-center gap-2 mb-4">
-                            <input 
-                              type="text" 
-                              value={commentInput}
-                              onChange={(e) => setCommentInput(e.target.value)}
-                              placeholder="Write a comment..."
-                              className="flex-1 bg-secondary rounded-xl px-4 py-2 text-sm outline-none focus:ring-1 focus:ring-primary"
-                            />
-                            <button 
-                              onClick={() => handleComment(post.id)}
-                              disabled={commentingId === post.id || !commentInput.trim()}
-                              className="p-2 bg-primary text-primary-foreground rounded-xl disabled:opacity-50"
-                            >
-                              {commentingId === post.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                            </button>
+            <div className="px-5 max-w-2xl mx-auto pt-6 pb-10">
+              {buzzLoading ? <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div> : buzzPosts.length === 0 ? (
+                <div className="text-center py-20 text-muted-foreground"><Flame className="h-12 w-12 mx-auto mb-3 opacity-20" /><p>Nothing here yet. Start the buzz!</p></div>
+              ) : (
+                <div className="space-y-4">
+                  {buzzPosts.map(post => {
+                    const pProfile = Array.isArray(post.users?.seller_profiles) ? post.users.seller_profiles[0] : post.users?.seller_profiles;
+                    const isRepost = !!post.repost_of;
+                    
+                    const displayProfile = isRepost && post.original_post ? 
+                      (Array.isArray(post.original_post.users?.seller_profiles) ? post.original_post.users.seller_profiles[0] : post.original_post.users?.seller_profiles) 
+                      : pProfile;
+                    const displayName = displayProfile?.business_name || (isRepost ? post.original_post?.users?.name : post.users?.name);
+                    const displayContent = isRepost ? post.original_post?.content : post.content;
+                    const displayImage = isRepost ? post.original_post?.image_url : post.image_url;
+                    const displayDate = isRepost ? post.original_post?.created_at : post.created_at;
+
+                    return (
+                      <Link href={`/buzz/${post.id}`} key={post.id} className="block bg-card border border-border rounded-2xl p-5 shadow-sm hover:border-primary/30 transition-colors">
+                        {isRepost && (
+                          <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground mb-3">
+                            <Repeat2 className="h-4 w-4" /> Reposted by {pProfile?.business_name || post.users?.name}
                           </div>
+                        )}
 
-                          {/* Comment List */}
-                          <div className="space-y-3">
-                            {(post.buzz_comments || []).map((comment: any) => {
-                              const cProfile = Array.isArray(comment.users?.seller_profiles) ? comment.users.seller_profiles[0] : comment.users?.seller_profiles;
-                              return (
-                                <div key={comment.id} className="flex gap-3">
-                                  <div className="relative h-8 w-8 rounded-full bg-secondary shrink-0 flex items-center justify-center overflow-hidden border border-border">
-                                    {cProfile?.logo_url ? <Image src={cProfile.logo_url} alt="User" fill className="object-cover" /> : <span className="text-xs font-bold">{comment.users?.name?.charAt(0)}</span>}
-                                  </div>
-                                  <div className="flex-1 bg-secondary/50 rounded-xl p-3">
-                                    <div className="flex justify-between items-start mb-1">
-                                      <p className="text-xs font-bold text-foreground">{cProfile?.business_name || comment.users?.name}</p>
-                                      {(comment.user_id === userProfile.id || userProfile.role === 'admin') && (
-                                        <button onClick={() => handleDeleteComment(post.id, comment.id)} className="text-red-500 hover:text-red-600">
-                                          <Trash2 className="h-3 w-3" />
-                                        </button>
-                                      )}
-                                    </div>
-                                    <p className="text-xs text-muted-foreground">{comment.content}</p>
-                                  </div>
-                                </div>
-                              );
-                            })}
+                        <div className="flex items-center gap-3 mb-3">
+                          <div className="relative h-10 w-10 rounded-full bg-secondary flex items-center justify-center overflow-hidden border border-border">
+                            {displayProfile?.logo_url ? <Image src={displayProfile.logo_url} alt="User" fill className="object-cover" /> : <span className="font-bold text-muted-foreground">{displayName?.charAt(0)}</span>}
+                          </div>
+                          <div>
+                            <h3 className="font-bold text-foreground text-sm flex items-center gap-1">
+                              {displayName} {post.users?.verification_level === 'verified' && <CheckCircle2 className="h-3 w-3 text-primary" />}
+                            </h3>
+                            <p className="text-[10px] text-muted-foreground">{formatDate(displayDate)}</p>
                           </div>
                         </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+                        
+                        <p className="text-sm text-foreground whitespace-pre-wrap mb-3 line-clamp-3">{displayContent}</p>
+                        {displayImage && <div className="relative w-full aspect-video rounded-xl overflow-hidden mb-3 border border-border"><Image src={displayImage} alt="Buzz" fill className="object-cover" /></div>}
+                        
+                        <div className="flex items-center gap-4 border-t border-border pt-3">
+                          <span className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
+                            <MessageSquare className="h-4 w-4" /> {post.buzz_comments?.length || 0} Comments
+                          </span>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
 
         </div>

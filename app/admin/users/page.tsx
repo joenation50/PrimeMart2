@@ -251,14 +251,15 @@ export default function AdminUsersPage() {
         </div>
       </div>
 
-      {/* FULL USER PROFILE MODAL */}
+      {/* FULL USER PROFILE MODAL - FIXED SCROLLING */}
       {selectedUser && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={() => setSelectedUser(null)}>
           <div 
-            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-background border border-border p-6 md:p-8 glass-card animate-slide-up-menu"
+            className="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-3xl bg-background border border-border shadow-2xl overflow-hidden glass-card animate-slide-up-menu"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex justify-between items-start mb-6 border-b border-border pb-6">
+            {/* Fixed Header */}
+            <div className="shrink-0 p-6 border-b border-border flex justify-between items-start bg-background/50 backdrop-blur-md">
               <div className="flex items-center gap-4">
                 <div 
                   className="relative h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center text-2xl font-bold text-primary overflow-hidden border-2"
@@ -283,57 +284,61 @@ export default function AdminUsersPage() {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              <div className="space-y-4">
-                <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Identity</h3>
-                <div className="flex items-center gap-3"><User className="h-4 w-4 text-muted-foreground" /> <span>ID: <span className="font-mono text-xs">{selectedUser.id}</span></span></div>
-                <div className="flex items-center gap-3"><Phone className="h-4 w-4 text-muted-foreground" /> <span>Phone: {selectedUser.phone || '—'}</span></div>
-                <div className="flex items-center gap-3"><Globe className="h-4 w-4 text-muted-foreground" /> <span>Country: {selectedUser.country}</span></div>
-                <div className="flex items-center gap-3"><Clock className="h-4 w-4 text-muted-foreground" /> <span>Timezone: {selectedUser.timezone}</span></div>
-                <div className="flex items-center gap-3"><ShieldCheck className="h-4 w-4 text-muted-foreground" /> <span>Auth: {selectedUser.auth_method}</span></div>
-                <div className="flex items-center gap-3"><CreditCard className="h-4 w-4 text-muted-foreground" /> <span>Code: <span className="font-mono font-bold text-primary">{selectedUser.seller_code}</span></span></div>
-              </div>
-
-              <div className="space-y-4">
-                <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Status</h3>
-                <div className="flex items-center gap-3"><ShieldAlert className="h-4 w-4 text-muted-foreground" /> <span className="capitalize">Account: {selectedUser.account_status || 'active'}</span></div>
-                <div className="flex items-center gap-3"><Store className="h-4 w-4 text-muted-foreground" /> <span className="capitalize">Role: {selectedUser.role}</span></div>
-                <div className="flex items-center gap-3">
-                  <CheckCircle2 className={`h-4 w-4 ${selectedUser.verification_level === 'verified' ? 'text-primary' : 'text-muted-foreground'}`} /> 
-                  <span className="capitalize">Verification: {selectedUser.verification_level}</span>
+            {/* Scrollable Body */}
+            <div className="flex-1 overflow-y-auto p-6 space-y-8">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div className="space-y-4">
+                  <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Identity</h3>
+                  <div className="flex items-center gap-3"><User className="h-4 w-4 text-muted-foreground" /> <span>ID: <span className="font-mono text-xs">{selectedUser.id}</span></span></div>
+                  <div className="flex items-center gap-3"><Phone className="h-4 w-4 text-muted-foreground" /> <span>Phone: {selectedUser.phone || '—'}</span></div>
+                  <div className="flex items-center gap-3"><Globe className="h-4 w-4 text-muted-foreground" /> <span>Country: {selectedUser.country}</span></div>
+                  <div className="flex items-center gap-3"><Clock className="h-4 w-4 text-muted-foreground" /> <span>Timezone: {selectedUser.timezone}</span></div>
+                  <div className="flex items-center gap-3"><ShieldCheck className="h-4 w-4 text-muted-foreground" /> <span>Auth: {selectedUser.auth_method}</span></div>
+                  <div className="flex items-center gap-3"><CreditCard className="h-4 w-4 text-muted-foreground" /> <span>Code: <span className="font-mono font-bold text-primary">{selectedUser.seller_code}</span></span></div>
                 </div>
-                {selectedUser.role === 'seller' && (
-                  <>
-                    <div className="flex items-center gap-3"><Calendar className="h-4 w-4 text-muted-foreground" /> <span className="capitalize">Seller Status: {selectedUser.seller_status}</span></div>
-                    <div className="flex items-center gap-3"><Calendar className="h-4 w-4 text-muted-foreground" /> <span>Expires: {selectedUser.seller_expires_at ? formatDate(selectedUser.seller_expires_at) : '—'}</span></div>
-                    <div className="flex items-center gap-3">
-                      <Palette className="h-4 w-4 text-muted-foreground" /> 
-                      <span>Theme: <span className="font-mono text-xs uppercase" style={{ color: selectedUser.seller_profiles?.theme_color || '#22c55e' }}>{selectedUser.seller_profiles?.theme_color || '#22c55e'}</span></span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <Package className="h-4 w-4 text-muted-foreground" /> 
-                      <span>Limit: {selectedUser.listing_limit || 20} Listings</span>
-                    </div>
-                  </>
-                )}
-              </div>
 
-              <div className="space-y-4">
-                <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Activity</h3>
-                <div className="flex items-center gap-3"><Star className="h-4 w-4 text-muted-foreground" /> <span>Rating: {selectedUser.rating_avg || 0} ({selectedUser.rating_count || 0} reviews)</span></div>
-                <div className="flex items-center gap-3"><Calendar className="h-4 w-4 text-muted-foreground" /> <span>Joined: {formatDate(selectedUser.created_at)}</span></div>
-                <div className="flex items-center gap-3"><Clock className="h-4 w-4 text-muted-foreground" /> <span>Last Active: {formatDate(selectedUser.last_active_at)}</span></div>
-              </div>
+                <div className="space-y-4">
+                  <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Status</h3>
+                  <div className="flex items-center gap-3"><ShieldAlert className="h-4 w-4 text-muted-foreground" /> <span className="capitalize">Account: {selectedUser.account_status || 'active'}</span></div>
+                  <div className="flex items-center gap-3"><Store className="h-4 w-4 text-muted-foreground" /> <span className="capitalize">Role: {selectedUser.role}</span></div>
+                  <div className="flex items-center gap-3">
+                    <CheckCircle2 className={`h-4 w-4 ${selectedUser.verification_level === 'verified' ? 'text-primary' : 'text-muted-foreground'}`} /> 
+                    <span className="capitalize">Verification: {selectedUser.verification_level}</span>
+                  </div>
+                  {selectedUser.role === 'seller' && (
+                    <>
+                      <div className="flex items-center gap-3"><Calendar className="h-4 w-4 text-muted-foreground" /> <span className="capitalize">Seller Status: {selectedUser.seller_status}</span></div>
+                      <div className="flex items-center gap-3"><Calendar className="h-4 w-4 text-muted-foreground" /> <span>Expires: {selectedUser.seller_expires_at ? formatDate(selectedUser.seller_expires_at) : '—'}</span></div>
+                      <div className="flex items-center gap-3">
+                        <Palette className="h-4 w-4 text-muted-foreground" /> 
+                        <span>Theme: <span className="font-mono text-xs uppercase" style={{ color: selectedUser.seller_profiles?.theme_color || '#22c55e' }}>{selectedUser.seller_profiles?.theme_color || '#22c55e'}</span></span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <Package className="h-4 w-4 text-muted-foreground" /> 
+                        <span>Limit: {selectedUser.listing_limit || 20} Listings</span>
+                      </div>
+                    </>
+                  )}
+                </div>
 
-              <div className="space-y-4">
-                <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Preferences</h3>
-                <pre className="text-xs bg-secondary/50 p-3 rounded-lg overflow-x-auto max-h-32">
-                  {JSON.stringify(selectedUser.notification_preferences || {}, null, 2)}
-                </pre>
+                <div className="space-y-4">
+                  <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Activity</h3>
+                  <div className="flex items-center gap-3"><Star className="h-4 w-4 text-muted-foreground" /> <span>Rating: {selectedUser.rating_avg || 0} ({selectedUser.rating_count || 0} reviews)</span></div>
+                  <div className="flex items-center gap-3"><Calendar className="h-4 w-4 text-muted-foreground" /> <span>Joined: {formatDate(selectedUser.created_at)}</span></div>
+                  <div className="flex items-center gap-3"><Clock className="h-4 w-4 text-muted-foreground" /> <span>Last Active: {formatDate(selectedUser.last_active_at)}</span></div>
+                </div>
+
+                <div className="space-y-4">
+                  <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Preferences</h3>
+                  <pre className="text-xs bg-secondary/50 p-3 rounded-lg overflow-x-auto max-h-32">
+                    {JSON.stringify(selectedUser.notification_preferences || {}, null, 2)}
+                  </pre>
+                </div>
               </div>
             </div>
 
-            <div className="mt-8 pt-6 border-t border-border space-y-3">
+            {/* Fixed Footer Actions */}
+            <div className="shrink-0 p-6 border-t border-border bg-background/50 backdrop-blur-md space-y-3">
               <div className="flex flex-wrap gap-3">
                 {selectedUser.role === 'seller' && (
                   <Link href={`/store/${selectedUser.store_slug || selectedUser.seller_code}`} target="_blank" className="flex-1 rounded-xl border border-border py-3 text-sm font-semibold hover:bg-secondary flex items-center justify-center gap-2">
