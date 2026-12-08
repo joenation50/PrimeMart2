@@ -59,43 +59,28 @@ export function Nav() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // --- HEARTBEAT TRACKER (For Online Status) ---
+  // HEARTBEAT TRACKER
   useEffect(() => {
     if (!session?.user?.id) return;
-
     const updateActivity = async () => {
       const supabase = createBrowserSupabase();
       await supabase.from('users').update({ last_active_at: new Date().toISOString() }).eq('id', session.user.id);
     };
-
     updateActivity();
     const interval = setInterval(updateActivity, 5 * 60 * 1000);
     return () => clearInterval(interval);
   }, [session]);
 
-  // --- UNREAD MESSAGE BADGE TRACKER ---
+  // UNREAD BADGE
   useEffect(() => {
-    if (!session?.user?.id) {
-      setUnreadCount(0);
-      return;
-    }
+    if (!session?.user?.id) { setUnreadCount(0); return; }
     const supabase = createBrowserSupabase();
 
     async function fetchUnread() {
-      const { data: convs } = await supabase
-        .from('conversations')
-        .select('id')
-        .or(`buyer_id.eq.${session.user.id},seller_id.eq.${session.user.id}`);
-
+      const { data: convs } = await supabase.from('conversations').select('id').or(`buyer_id.eq.${session.user.id},seller_id.eq.${session.user.id}`);
       if (convs && convs.length > 0) {
         const convIds = convs.map((c: any) => c.id);
-        const { count } = await supabase
-          .from('messages')
-          .select('*', { count: 'exact', head: true })
-          .in('conversation_id', convIds)
-          .eq('is_read', false)
-          .neq('sender_id', session.user.id);
-          
+        const { count } = await supabase.from('messages').select('*', { count: 'exact', head: true }).in('conversation_id', convIds).eq('is_read', false).neq('sender_id', session.user.id);
         setUnreadCount(count || 0);
       } else {
         setUnreadCount(0);
@@ -103,13 +88,7 @@ export function Nav() {
     }
 
     fetchUnread();
-
-    const channel = supabase.channel('nav_unread')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => {
-        fetchUnread();
-      })
-      .subscribe();
-
+    const channel = supabase.channel('nav_unread').on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => { fetchUnread(); }).subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [session]);
 
@@ -122,17 +101,7 @@ export function Nav() {
   const isAdmin = profile?.role === 'admin';
   const isSeller = profile?.role === 'seller' || isAdmin;
   const isBuyer = profile?.role === 'buyer';
-
   const sellerIsUnpaid = isSeller && (profile?.seller_status === 'unpaid' || profile?.seller_status === 'pending');
-  
-  const homeHref = isSeller ? (sellerIsUnpaid ? '/seller/paywall' : '/seller') : '/buyer';
-
-  function handleBrowseClick(e: React.MouseEvent) {
-    if (!session) {
-      e.preventDefault();
-      setShowAuthPrompt(true);
-    }
-  }
 
   if (loading) return null;
 
@@ -164,8 +133,17 @@ export function Nav() {
                 </Link>
               )}
 
-              {isSeller && !sellerIsUnpaid && <Link href="/seller" className={cn('text-sm font-medium transition', pathname.startsWith('/seller') ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}>Seller Dashboard</Link>}
-              {isSeller && sellerIsUnpaid && <Link href="/seller/paywall" className={cn('text-sm font-medium transition', pathname.startsWith('/seller/paywall') ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}>Activate Account</Link>}
+              {isSeller && !sellerIsUnpaid && (
+                <>
+                  <Link href="/seller" className={cn('flex items-center gap-1.5 text-sm font-medium transition', pathname === '/seller' ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}>
+                    <LayoutDashboard className="h-4 w-4" /> Dashboard
+                  </Link>
+                  <Link href="/seller/listings/new" className={cn('flex items-center gap-1.5 text-sm font-medium transition text-muted-foreground hover:text-primary')}>
+                    <PlusCircle className="h-4 w-4" /> Add Listing
+                  </Link>
+                </>
+              )}
+              {isSeller && sellerIsUnpaid && <Link href="/seller/paywall" className="text-sm font-medium text-primary hover:underline">Activate Account</Link>}
               {isBuyer && <Link href="/buyer" className={cn('text-sm font-medium transition', pathname.startsWith('/buyer') ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}>My Hub</Link>}
             </nav>
           </div>
@@ -186,19 +164,12 @@ export function Nav() {
 
             {session && (
               <>
-                <button onClick={() => setShowReportModal(true)} className="relative flex h-9 w-9 items-center justify-center rounded-full border border-border hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors" title="Report an Issue">
-                  <Flag className="h-4 w-4" />
-                </button>
-
-                <Link href="/messages" className="relative flex h-9 w-9 items-center justify-center rounded-full border border-border hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors" title="Messages">
+                <Link href="/messages" className="relative flex h-9 w-9 items-center justify-center rounded-full border border-border hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors">
                   <MessageSquare className="h-4 w-4" />
                   {unreadCount > 0 && (
-                    <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white border-2 border-background">
-                      {unreadCount > 9 ? '9+' : unreadCount}
-                    </span>
+                    <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white border-2 border-background">{unreadCount > 9 ? '9+' : unreadCount}</span>
                   )}
                 </Link>
-
                 <Link href={isSeller ? "/seller/notifications" : "/buyer/notifications"} className="relative flex h-9 w-9 items-center justify-center rounded-full border border-border hover:bg-secondary">
                   <Bell className="h-4 w-4" />
                 </Link>
@@ -228,16 +199,12 @@ export function Nav() {
               <Link href="/messages" className="relative flex h-8 w-8 items-center justify-center rounded-full hover:bg-secondary text-foreground">
                 <MessageSquare className="h-5 w-5" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-red-500 text-[8px] font-bold text-white border border-background">
-                    {unreadCount > 9 ? '9+' : unreadCount}
-                  </span>
+                  <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-red-500 text-[8px] font-bold text-white border border-background">{unreadCount > 9 ? '9+' : unreadCount}</span>
                 )}
               </Link>
-              
               <Link href={isSeller ? "/seller/notifications" : "/buyer/notifications"} className="relative flex h-8 w-8 items-center justify-center rounded-full hover:bg-secondary text-foreground">
                 <Bell className="h-5 w-5" />
               </Link>
-
               <Link href={isSeller ? "/seller/account" : "/buyer/account"} className="flex h-8 w-8 items-center justify-center rounded-full bg-secondary text-xs font-semibold">
                 {session.user.email?.charAt(0).toUpperCase()}
               </Link>
@@ -248,10 +215,10 @@ export function Nav() {
 
       {/* MOBILE DOCK */}
       <div className="fixed bottom-0 left-0 right-0 z-50 p-4 pb-safe transform-gpu md:hidden pointer-events-none">
-        <nav className="pointer-events-auto relative mx-auto flex max-w-md items-center justify-between overflow-hidden rounded-full border border-border/50 bg-background/70 px-2 py-3 shadow-2xl backdrop-blur-xl transition-transform duration-300 hover:scale-[1.01]">
+        <nav className="pointer-events-auto relative mx-auto flex max-w-md items-center justify-between overflow-hidden rounded-full border border-border/50 bg-background/70 px-2 py-3 shadow-2xl backdrop-blur-xl">
           <div className="absolute inset-0 -z-10 bg-gradient-to-r from-primary/10 via-transparent to-primary/10" />
 
-          <Link href="/marketplace" onClick={handleBrowseClick} className={cn("relative flex flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors", pathname === '/marketplace' ? "text-primary" : "text-muted-foreground hover:text-foreground")}>
+          <Link href="/marketplace" className={cn("relative flex flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors", pathname === '/marketplace' ? "text-primary" : "text-muted-foreground hover:text-foreground")}>
             <Search className="h-6 w-6" />
             <span className="text-[10px] font-medium">Shop</span>
             {pathname === '/marketplace' && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-primary" />}
@@ -268,9 +235,7 @@ export function Nav() {
               <div className="relative">
                 <MessageSquare className="h-6 w-6" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-red-500 text-[8px] font-bold text-white border border-background">
-                    {unreadCount > 9 ? '9+' : unreadCount}
-                  </span>
+                  <span className="absolute -top-1.5 -right-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-red-500 text-[8px] font-bold text-white border border-background">{unreadCount > 9 ? '9+' : unreadCount}</span>
                 )}
               </div>
               <span className="text-[10px] font-medium">Inbox</span>
@@ -297,25 +262,6 @@ export function Nav() {
           </button>
         </nav>
       </div>
-
-      {/* AUTH PROMPT */}
-      {showAuthPrompt && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4 md:hidden" onClick={() => setShowAuthPrompt(false)}>
-          <div className="w-full max-w-sm rounded-3xl glass-card p-8 text-center animate-slide-up-menu" onClick={(e) => e.stopPropagation()}>
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/20">
-              <Sparkles className="h-8 w-8 text-primary" />
-            </div>
-            <h2 className="text-2xl font-bold text-foreground mb-2">Unlock the Marketplace</h2>
-            <p className="text-sm text-muted-foreground mb-8">Sign up to browse all fantastic products at PrimeMart.</p>
-            <Link href="/signup" className="flex w-full items-center justify-center rounded-xl bg-primary py-3.5 font-semibold text-primary-foreground shadow-lg shadow-primary/20 mb-3">
-              Create Free Account
-            </Link>
-            <button onClick={() => setShowAuthPrompt(false)} className="w-full rounded-xl py-3 text-sm font-medium text-muted-foreground hover:bg-secondary">
-              Maybe Later
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* MORE MENU */}
       {menuOpen && (
@@ -347,21 +293,26 @@ export function Nav() {
 
                   {isSeller && !sellerIsUnpaid && (
                     <>
+                      <Link href="/seller" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary">
+                        <div className="flex items-center gap-3"><LayoutDashboard className="h-5 w-5 text-muted-foreground" /><span className="font-medium">Dashboard</span></div>
+                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                      </Link>
+                      <Link href="/seller/listings/new" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary">
+                        <div className="flex items-center gap-3"><PlusCircle className="h-5 w-5 text-muted-foreground" /><span className="font-medium">Add New Listing</span></div>
+                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                      </Link>
                       <Link href="/seller/analytics" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary">
                         <div className="flex items-center gap-3"><BarChart className="h-5 w-5 text-muted-foreground" /><span className="font-medium">Analytics</span></div>
                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
                       </Link>
-                      
                       <Link href="/seller/reviews" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary">
                         <div className="flex items-center gap-3"><Star className="h-5 w-5 text-muted-foreground" /><span className="font-medium">My Reviews</span></div>
                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
                       </Link>
-
                       <Link href="/seller/buzz" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary">
                         <div className="flex items-center gap-3"><Flame className="h-5 w-5 text-orange-500" /><span className="font-medium">My Store Buzz</span></div>
                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
                       </Link>
-
                       <Link href="/seller/settings" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary">
                         <div className="flex items-center gap-3"><Settings className="h-5 w-5 text-muted-foreground" /><span className="font-medium">Store Settings</span></div>
                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
@@ -381,11 +332,6 @@ export function Nav() {
                       </Link>
                     </>
                   )}
-
-                  <button onClick={() => { setMenuOpen(false); setShowReportModal(true); }} className="flex w-full items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary text-foreground">
-                    <div className="flex items-center gap-3"><Flag className="h-5 w-5 text-muted-foreground" /><span className="font-medium">Report an Issue</span></div>
-                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                  </button>
 
                   <div className="my-2 h-px bg-border" />
 
@@ -413,7 +359,6 @@ export function Nav() {
         </div>
       )}
 
-      {/* RENDER REPORT MODAL */}
       {showReportModal && session && (
         <ReportModal user={session.user} onClose={() => setShowReportModal(false)} />
       )}
@@ -425,80 +370,44 @@ export function Footer() {
   return (
     <footer className="border-t border-border bg-background pb-32 md:pb-12 mt-auto">
       <div className="mx-auto max-w-7xl px-4 py-12 md:py-16">
-        
         <div className="grid grid-cols-2 gap-8 md:grid-cols-4 lg:gap-12">
-          
           <div className="col-span-2 md:col-span-1">
             <Link href="/" className="flex items-center mb-4">
               <Image src="/logo-black.png" alt={SITE_NAME} width={120} height={30} className="h-8 w-auto opacity-90 block dark:hidden" />
               <Image src="/logo-white.png" alt={SITE_NAME} width={120} height={30} className="h-8 w-auto opacity-90 hidden dark:block" />
             </Link>
-            <p className="text-sm text-muted-foreground mb-6 max-w-xs leading-relaxed">
-              The safest and easiest way to buy and sell within your community. Find everything you need right around the corner.
-            </p>
+            <p className="text-sm text-muted-foreground mb-6 max-w-xs leading-relaxed">The safest and easiest way to buy and sell within your community. Find everything you need right around the corner.</p>
             <div className="flex items-center gap-4">
-              <a href="https://www.facebook.com/profile.php?id=100091458324276" target="_blank" rel="noreferrer" className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-muted-foreground hover:bg-primary hover:text-primary-foreground transition-all" title="Facebook">
-                <Facebook className="h-5 w-5" />
-              </a>
-              <a href="https://wa.me/2348075771583" target="_blank" rel="noreferrer" className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-muted-foreground hover:bg-[#25D366] hover:text-white transition-all" title="WhatsApp">
-                <MessageCircle className="h-5 w-5" />
-              </a>
+              <a href="https://www.facebook.com/profile.php?id=100091458324276" target="_blank" rel="noreferrer" className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-muted-foreground hover:bg-primary hover:text-primary-foreground transition-all" title="Facebook"><Facebook className="h-5 w-5" /></a>
+              <a href="https://wa.me/2348075771583" target="_blank" rel="noreferrer" className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-muted-foreground hover:bg-[#25D366] hover:text-white transition-all" title="WhatsApp"><MessageCircle className="h-5 w-5" /></a>
             </div>
           </div>
-
           <div>
             <h3 className="text-sm font-bold text-foreground uppercase tracking-wider mb-4">Company</h3>
             <ul className="space-y-3 text-sm">
               <li><Link href="/about" className="text-muted-foreground hover:text-primary transition-colors">About Us</Link></li>
               <li><Link href="/contact" className="text-muted-foreground hover:text-primary transition-colors">Contact Support</Link></li>
               <li><Link href="/verified-sellers" className="text-muted-foreground hover:text-primary transition-colors">Verified Sellers</Link></li>
-              <li><Link href="/careers" className="text-muted-foreground hover:text-primary transition-colors">Careers</Link></li>
             </ul>
           </div>
-
           <div>
             <h3 className="text-sm font-bold text-foreground uppercase tracking-wider mb-4">Legal</h3>
             <ul className="space-y-3 text-sm">
               <li><Link href="/terms" className="text-muted-foreground hover:text-primary transition-colors">Terms of Service</Link></li>
               <li><Link href="/privacy" className="text-muted-foreground hover:text-primary transition-colors">Privacy Policy</Link></li>
-              <li><Link href="/cookies" className="text-muted-foreground hover:text-primary transition-colors">Cookie Policy</Link></li>
-              <li><Link href="/safety" className="text-muted-foreground hover:text-primary transition-colors">Safety Guidelines</Link></li>
             </ul>
           </div>
-
           <div>
             <h3 className="text-sm font-bold text-foreground uppercase tracking-wider mb-4">Contact Us</h3>
             <ul className="space-y-4 text-sm">
-              <li>
-                <a href="mailto:joenation98@gmail.com" className="flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors">
-                  <Mail className="h-4 w-4 shrink-0" /> joenation98@gmail.com
-                </a>
-              </li>
-              <li>
-                <a href="https://wa.me/2348075771583" target="_blank" rel="noreferrer" className="flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors">
-                  <MessageCircle className="h-4 w-4 shrink-0" /> +234 807 577 1583 (WhatsApp)
-                </a>
-              </li>
-              <li>
-                <a href="tel:+2348022670705" className="flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors">
-                  <Phone className="h-4 w-4 shrink-0" /> +234 802 267 0705 (Calls)
-                </a>
-              </li>
+              <li><a href="mailto:joenation98@gmail.com" className="flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors"><Mail className="h-4 w-4 shrink-0" /> joenation98@gmail.com</a></li>
+              <li><a href="https://wa.me/2348075771583" target="_blank" rel="noreferrer" className="flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors"><MessageCircle className="h-4 w-4 shrink-0" /> +234 807 577 1583</a></li>
             </ul>
           </div>
         </div>
-
         <div className="mt-12 border-t border-border pt-8 flex flex-col md:flex-row items-center justify-between gap-4">
-          <p className="text-xs text-muted-foreground">
-            © {new Date().getFullYear()} {SITE_NAME}. All rights reserved. Built by PrimeWeb Designs.
-          </p>
-          <div className="flex items-center gap-4 text-xs font-medium text-muted-foreground">
-            <span>Secure Payments via:</span>
-            <span className="font-bold text-foreground">Moniepoint</span>
-            <span className="font-bold text-foreground">Bank Transfer</span>
-          </div>
+          <p className="text-xs text-muted-foreground">© {new Date().getFullYear()} {SITE_NAME}. All rights reserved. Built by PrimeWeb Designs.</p>
         </div>
-
       </div>
     </footer>
   );

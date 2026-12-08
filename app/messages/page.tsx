@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { createBrowserSupabase } from '@/lib/supabase-browser';
 import { useRouter } from 'next/navigation';
-import { Loader2, ArrowLeft, MessageSquare, Store, Plus } from 'lucide-react';
+import { Loader2, ArrowLeft, MessageSquare, Store } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { formatDate } from '@/lib/format';
@@ -25,8 +25,8 @@ export default function InboxPage() {
         .from('conversations')
         .select(`
           *,
-          buyer:buyer_id(id, name, seller_profiles(business_name, logo_url)),
-          seller:seller_id(id, name, seller_profiles(business_name, logo_url)),
+          buyer:buyer_id(id, name, role, store_slug, seller_code, seller_profiles(business_name, logo_url)),
+          seller:seller_id(id, name, role, store_slug, seller_code, seller_profiles(business_name, logo_url)),
           listing:listing_id(id, title, images)
         `)
         .or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`)
@@ -49,11 +49,6 @@ export default function InboxPage() {
           </button>
           <h1 className="text-xl font-bold text-foreground">Messages</h1>
         </div>
-        
-        {/* NEW MESSAGE BUTTON */}
-        <Link href="/messages/new" className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 transition-colors shadow-sm">
-          <Plus className="h-5 w-5" />
-        </Link>
       </header>
 
       <div className="max-w-2xl mx-auto px-4 mt-6">
@@ -63,13 +58,10 @@ export default function InboxPage() {
               <MessageSquare className="h-10 w-10 text-muted-foreground opacity-50" />
             </div>
             <h2 className="text-xl font-bold text-foreground mb-2">No messages yet</h2>
-            <p className="text-sm text-muted-foreground max-w-[250px] mb-6">Start a conversation by searching for a store or user.</p>
-            <Link href="/messages/new" className="rounded-xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground hover:bg-primary/90 transition-all shadow-sm">
-              Find Someone to Message
-            </Link>
+            <p className="text-sm text-muted-foreground max-w-[250px]">When you message a seller or buyer, your chats will appear here.</p>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-2">
             {conversations.map((chat) => {
               const isBuyer = chat.buyer_id === currentUser.id;
               const otherPerson = isBuyer ? chat.seller : chat.buyer;
@@ -77,36 +69,39 @@ export default function InboxPage() {
               const displayName = otherProfile?.business_name || otherPerson?.name || 'User';
               const avatar = otherProfile?.logo_url;
               const listingImage = chat.listing?.images?.[0];
+              
+              const isStore = otherPerson?.role === 'seller' || otherPerson?.role === 'admin';
+              const profileLink = isStore 
+                ? `/store/${otherPerson?.store_slug || otherPerson?.seller_code}` 
+                : `/buzz/profile/${otherPerson?.id}`;
 
               return (
-                <Link 
-                  key={chat.id} 
-                  href={`/messages/${chat.id}`}
-                  className="flex items-center gap-4 p-4 rounded-2xl bg-card border border-border hover:bg-secondary/50 transition-all shadow-sm group"
-                >
-                  <div className="relative h-14 w-14 shrink-0 rounded-full bg-secondary flex items-center justify-center overflow-hidden border border-border group-hover:border-primary/50 transition-colors">
-                    {avatar ? (
-                      <Image src={avatar} alt={displayName} fill className="object-cover" />
-                    ) : (
-                      <span className="font-bold text-lg text-muted-foreground">{displayName.charAt(0)}</span>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
+                <div key={chat.id} className="flex items-center gap-3 p-3 rounded-2xl bg-card border border-border hover:bg-secondary/50 transition-all shadow-sm group">
+                  
+                  {/* CLICKABLE AVATAR */}
+                  <Link href={profileLink} className="relative h-14 w-14 shrink-0 rounded-full bg-secondary flex items-center justify-center overflow-hidden border border-border hover:opacity-80 transition-opacity">
+                    {avatar ? <Image src={avatar} alt={displayName} fill className="object-cover" /> : <span className="font-bold text-lg text-muted-foreground">{displayName.charAt(0)}</span>}
+                  </Link>
+
+                  {/* CHAT LINK */}
+                  <Link href={`/messages/${chat.id}`} className="flex-1 min-w-0">
                     <div className="flex justify-between items-baseline mb-1">
-                      <h3 className="font-bold text-foreground truncate">{displayName}</h3>
+                      <h3 className="font-bold text-foreground truncate hover:underline">{displayName}</h3>
                       <span className="text-[10px] text-muted-foreground font-medium">{formatDate(chat.last_message_at)}</span>
                     </div>
                     <p className="text-xs text-muted-foreground truncate flex items-center gap-1">
                       <Store className="h-3 w-3 shrink-0" />
                       {chat.listing ? `Regarding: ${chat.listing.title}` : 'General Inquiry'}
                     </p>
-                  </div>
+                  </Link>
+
+                  {/* PRODUCT THUMBNAIL LINK */}
                   {listingImage && (
-                    <div className="relative h-12 w-12 rounded-lg overflow-hidden shrink-0 border border-border hidden sm:block">
+                    <Link href={chat.listing ? `/listing/${chat.listing.id}` : '#'} className="relative h-12 w-12 rounded-lg overflow-hidden shrink-0 border border-border hidden sm:block">
                       <Image src={listingImage} alt="Item" fill className="object-cover" />
-                    </div>
+                    </Link>
                   )}
-                </Link>
+                </div>
               );
             })}
           </div>

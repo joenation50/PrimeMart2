@@ -1,200 +1,196 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { createBrowserSupabase } from '@/lib/supabase-browser';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ListingGrid, SkeletonGrid } from '@/features/marketplace/grid';
-import { Search, ArrowLeft, Package, AlertCircle } from 'lucide-react';
+import { Search, ArrowLeft, SlidersHorizontal, X, Store, CheckCircle2 } from 'lucide-react';
+import Link from 'next/link';
+import Image from 'next/image';
 import { cn } from '@/lib/utils';
 
-const POPULAR_SEARCHES = ['iPhones', 'Laptops', 'Sneakers', 'Food', 'Hair', 'Perfumes'];
-
-export default function SearchMarketPage() {
+export default function SearchPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialCategory = searchParams.get('category') || 'All';
+
+  const [allListings, setAllListings] = useState<any[]>([]);
+  const [searchedSellers, setSearchedSellers] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
   
   const [searchQuery, setSearchQuery] = useState('');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
-  
-  const [listings, setListings] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
-  const [hasSearched, setHasSearched] = useState(false);
+  const [activeCategory, setActiveCategory] = useState(initialCategory);
 
-  // Debounced Search Logic
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if (searchQuery.trim() || minPrice || maxPrice) {
-        performSearch();
-      } else {
-        setListings([]);
-        setHasSearched(false);
-      }
-    }, 500);
+    async function fetchCategories() {
+      const supabase = createBrowserSupabase();
+      const { data } = await supabase.from('categories').select('*').eq('active', true).order('sort_order');
+      if (data) setCategories(data);
+    }
+    fetchCategories();
+  }, []);
 
+  useEffect(() => {
+    const timer = setTimeout(() => { performSearch(); }, 500);
     return () => clearTimeout(timer);
-  }, [searchQuery, minPrice, maxPrice]);
+  }, [searchQuery, minPrice, maxPrice, activeCategory]);
 
   async function performSearch() {
     setLoading(true);
-    setErrorMsg('');
-    setHasSearched(true);
     const supabase = createBrowserSupabase();
-
+    
     try {
-      let query = supabase
-        .from('listings')
-        .select(`
-          *, 
-          users(name, verification_level, store_slug), 
-          seller_profiles!listings_seller_profile_fkey(business_name, logo_url)
-        `)
-        .eq('status', 'active');
+      let sellerIds: string[] = [];
+      const rawTerm = searchQuery.trim();
 
-      if (searchQuery.trim()) {
-        const term = `%${searchQuery.trim()}%`;
-        // Search by title, category, or seller name
-        const { data: matchingSellers } = await supabase.from('seller_profiles').select('user_id').ilike('business_name', term);
-        const sellerIds = matchingSellers?.map(s => s.user_id) || [];
-        
-        let orCondition = `title.ilike.${term},category.ilike.${term}`;
+      // 1. Search Sellers
+      if (rawTerm) {
+        const term = `%${rawTerm}%`;
+        const { data: profiles } = await supabase.from('seller_profiles').select('user_id').ilike('business_name', term);
+        const { data: users } = await supabase.from('users').select('id').in('role', ['seller', 'admin']).ilike('name', term);
+        sellerIds = Array.from(new Set([...(profiles?.map(p => p.user_id) || []), ...(users?.map(u => u.id) || [])]));
+
         if (sellerIds.length > 0) {
-          orCondition += `,seller_id.in.(${sellerIds.join(',')})`;
-        }
+          const { data: sellersData } = await supabase.from('users').select(`id, name, store_slug, seller_code, verification_level, seller_profiles(business_name, logo_url, based_city)`).in('id', sellerIds);
+          setSearchedSellers(sellersData || []);
+        } else { setSearchedSellers([]); }
+      } else { setSearchedSellers([]); }
+
+      // 2. Search Listings
+      let query = supabase.from('listings').select(`*, users(name, verification_level, store_slug), seller_profiles!listings_seller_profile_fkey(business_name, logo_url)`).eq('status', 'active');
+
+      // Hide Gigs from general search
+      query = query.not('category', 'ilike', 'services').not('category', 'ilike', 'gigs');
+
+      if (rawTerm) {
+        const term = `%${rawTerm}%`;
+        let orCondition = `title.ilike.${term},category.ilike.${term},description.ilike.${term}`;
+        if (sellerIds.length > 0) orCondition += `,seller_id.in.(${sellerIds.join(',')})`;
         query = query.or(orCondition);
       }
 
-      // Price Filters
-      if (minPrice && !isNaN(Number(minPrice))) {
-        query = query.gte('price', Number(minPrice));
-      }
-      if (maxPrice && !isNaN(Number(maxPrice))) {
-        query = query.lte('price', Number(maxPrice));
-      }
+      if (minPrice && !isNaN(Number(minPrice))) query = query.gte('price', Number(minPrice));
+      if (maxPrice && !isNaN(Number(maxPrice))) query = query.lte('price', Number(maxPrice));
+      if (activeCategory !== 'All') query = query.ilike('category', activeCategory);
 
-      // Order by newest
       query = query.order('created_at', { ascending: false });
 
-      const { data, error } = await query;
+      const { data: listingsData } = await query;
+      setAllListings(listingsData || []);
 
-      if (error) throw new Error(error.message);
-      setListings(data || []);
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to search items.');
+    } catch (err) {
+      console.error(err);
     } finally {
       setLoading(false);
     }
   }
 
-  function handlePopularSearch(term: string) {
-    setSearchQuery(term);
+  function clearFilters() {
+    setSearchQuery('');
+    setMinPrice('');
+    setMaxPrice('');
+    setActiveCategory('All');
   }
 
   return (
     <div className="min-h-screen bg-background pb-32">
       
-      {/* HEADER WITH GRADIENT */}
-      <div className="relative bg-gradient-to-b from-blue-700 to-blue-900 pt-12 pb-24 px-4 rounded-b-[2rem]">
-        <div className="flex items-center gap-4 mb-6">
-          <button 
-            onClick={() => router.back()} 
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md hover:bg-white/20 transition-colors"
-          >
-            <ArrowLeft className="h-5 w-5" />
+      {/* STICKY SEARCH HEADER */}
+      <header className="sticky top-0 z-50 bg-background/95 backdrop-blur-xl border-b border-border/50">
+        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
+          <button onClick={() => router.back()} className="p-2 rounded-full hover:bg-secondary transition-colors">
+            <ArrowLeft className="h-5 w-5 text-foreground" />
           </button>
-          <h1 className="text-2xl font-bold text-white">Search Market</h1>
-        </div>
-      </div>
-
-      {/* SEARCH & FILTER CARD (OVERLAPPING HEADER) */}
-      <div className="px-4 -mt-16 relative z-10">
-        <div className="rounded-3xl bg-[#131d3b] p-4 shadow-xl border border-white/5">
-          {/* Main Search Input */}
-          <div className="relative mb-4">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-blue-500" />
+          
+          <div className="relative flex-1 flex items-center w-full h-12 rounded-xl bg-secondary border border-border focus-within:border-primary/50 transition-all overflow-hidden">
+            <Search className="absolute left-4 h-4 w-4 text-muted-foreground" />
             <input 
               type="text" 
-              placeholder="Search items, brands..." 
+              placeholder="Search products, brands, or stores..." 
               value={searchQuery} 
               onChange={(e) => setSearchQuery(e.target.value)} 
-              className="w-full rounded-2xl border border-white/10 bg-[#0a1128] pl-12 pr-4 py-4 text-sm text-white placeholder:text-gray-400 outline-none focus:ring-2 focus:ring-blue-500" 
+              className="w-full h-full bg-transparent pl-10 pr-10 text-foreground placeholder:text-muted-foreground focus:outline-none text-sm font-medium" 
+              autoFocus
             />
-          </div>
-
-          {/* Price Filters */}
-          <div className="flex gap-3">
-            <input 
-              type="number" 
-              placeholder="Min (₦)" 
-              value={minPrice}
-              onChange={(e) => setMinPrice(e.target.value)}
-              className="w-full rounded-2xl border border-white/10 bg-[#0a1128] px-4 py-3 text-sm text-white placeholder:text-gray-400 outline-none focus:ring-2 focus:ring-blue-500" 
-            />
-            <input 
-              type="number" 
-              placeholder="Max (₦)" 
-              value={maxPrice}
-              onChange={(e) => setMaxPrice(e.target.value)}
-              className="w-full rounded-2xl border border-white/10 bg-[#0a1128] px-4 py-3 text-sm text-white placeholder:text-gray-400 outline-none focus:ring-2 focus:ring-blue-500" 
-            />
-            <button 
-              onClick={performSearch}
-              className="shrink-0 rounded-2xl bg-blue-600 px-6 py-3 text-sm font-bold text-white hover:bg-blue-700 transition-colors"
-            >
-              Filter
-            </button>
+            {searchQuery && (
+              <button onClick={() => setSearchQuery('')} className="absolute right-3 p-1 rounded-full bg-border/50 text-muted-foreground hover:bg-border">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
         </div>
-      </div>
-
-      {/* POPULAR SEARCHES */}
-      <div className="px-4 mt-8">
-        <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Popular Searches</h3>
-        <div className="flex flex-wrap gap-2">
-          {POPULAR_SEARCHES.map((term) => (
-            <button 
-              key={term}
-              onClick={() => handlePopularSearch(term)}
-              className="rounded-full border border-white/10 bg-[#131d3b] px-4 py-2 text-sm font-medium text-gray-300 hover:bg-[#1a2b5c] transition-colors"
-            >
-              {term}
-            </button>
+        
+        {/* FILTER BAR */}
+        <div className="max-w-2xl mx-auto px-4 pb-3 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <input type="number" placeholder="Min ₦" value={minPrice} onChange={(e) => setMinPrice(e.target.value)} className="w-24 shrink-0 rounded-lg border border-border bg-card px-3 py-2 text-xs outline-none focus:border-primary/50" />
+          <input type="number" placeholder="Max ₦" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} className="w-24 shrink-0 rounded-lg border border-border bg-card px-3 py-2 text-xs outline-none focus:border-primary/50" />
+          
+          <div className="h-8 w-px bg-border shrink-0 self-center mx-1" />
+          
+          <button onClick={() => setActiveCategory('All')} className={cn("shrink-0 rounded-lg px-3 py-2 text-xs font-bold border transition-colors", activeCategory === 'All' ? "bg-primary text-primary-foreground border-primary" : "bg-card text-muted-foreground border-border")}>All</button>
+          
+          {categories.map(cat => (
+            <button key={cat.id} onClick={() => setActiveCategory(cat.name)} className={cn("shrink-0 rounded-lg px-3 py-2 text-xs font-bold border transition-colors", activeCategory === cat.name ? "bg-primary text-primary-foreground border-primary" : "bg-card text-muted-foreground border-border")}>{cat.name}</button>
           ))}
         </div>
-      </div>
+      </header>
 
-      {/* RESULTS SECTION */}
-      <div className="px-4 mt-8">
-        <div className="flex items-center gap-2 mb-4">
-          <Package className="h-5 w-5 text-blue-500" />
-          <h2 className="text-lg font-bold text-white">Matched Items</h2>
-        </div>
+      <div className="max-w-2xl mx-auto px-4 mt-6">
+        {loading ? (
+          <SkeletonGrid count={6} />
+        ) : (
+          <div className="space-y-10">
+            
+            {/* MATCHING SELLERS */}
+            {searchedSellers.length > 0 && (
+              <div>
+                <div className="flex items-center gap-2 mb-4">
+                  <Store className="h-5 w-5 text-primary" />
+                  <h2 className="text-lg font-bold text-foreground">Matching Stores</h2>
+                </div>
+                <div className="flex gap-3 overflow-x-auto pb-4 [scrollbar-width:none]">
+                  {searchedSellers.map((seller) => {
+                    const storeName = seller.seller_profiles?.business_name || seller.name;
+                    return (
+                      <Link key={seller.id} href={`/store/${seller.store_slug || seller.seller_code}`} className="w-[120px] shrink-0 flex flex-col items-center justify-center rounded-2xl bg-card border border-border p-4 text-center shadow-sm">
+                        <div className="relative mb-2 h-14 w-14 overflow-hidden rounded-full bg-secondary flex items-center justify-center border border-border">
+                          {seller.seller_profiles?.logo_url ? <Image src={seller.seller_profiles.logo_url} alt={storeName} fill className="object-cover" /> : <Store className="h-5 w-5 text-muted-foreground" />}
+                        </div>
+                        <div className="flex items-center justify-center gap-1 w-full mb-0.5">
+                          <h3 className="font-bold text-foreground text-[11px] truncate max-w-[80px]">{storeName}</h3>
+                          {seller.verification_level === 'verified' && <CheckCircle2 className="h-3 w-3 text-primary shrink-0" />}
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
-        {errorMsg && (
-          <div className="mb-6 flex items-center gap-2 rounded-xl bg-red-500/10 p-4 text-red-500">
-            <AlertCircle className="h-5 w-5 shrink-0" />
-            <p className="text-sm">{errorMsg}</p>
+            {/* MATCHING PRODUCTS */}
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-lg font-bold text-foreground">{allListings.length} Results found</h2>
+                {(searchQuery || minPrice || maxPrice || activeCategory !== 'All') && (
+                  <button onClick={clearFilters} className="text-xs font-bold text-muted-foreground hover:text-foreground bg-secondary px-3 py-1.5 rounded-lg">Clear Filters</button>
+                )}
+              </div>
+
+              {allListings.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-20 text-center">
+                  <Search className="h-10 w-10 text-muted-foreground opacity-30 mb-4" />
+                  <h3 className="text-lg font-bold text-foreground mb-1">No results found</h3>
+                  <p className="text-sm text-muted-foreground">Try adjusting your search terms or filters.</p>
+                </div>
+              ) : (
+                <ListingGrid listings={allListings} />
+              )}
+            </div>
           </div>
         )}
-
-        {loading ? (
-          <SkeletonGrid count={4} />
-        ) : hasSearched && listings.length === 0 ? (
-          
-          /* EXACT EMPTY STATE FROM SCREENSHOT */
-          <div className="flex flex-col items-center justify-center rounded-3xl border-2 border-dashed border-white/10 bg-[#131d3b]/50 py-16 px-6 text-center">
-            <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-[#0a1128]">
-              <Search className="h-10 w-10 text-gray-500" />
-            </div>
-            <h3 className="text-xl font-bold text-white mb-2">No items found</h3>
-            <p className="text-sm text-gray-400 max-w-[250px]">
-              Try adjusting your price filters or checking your spelling.
-            </p>
-          </div>
-          
-        ) : listings.length > 0 ? (
-          <ListingGrid listings={listings} />
-        ) : null}
       </div>
     </div>
   );
