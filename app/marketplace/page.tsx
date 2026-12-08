@@ -8,7 +8,7 @@ import {
   Search, Bell, Settings, AlertCircle, Package,
   Shirt, Smartphone, Home, Wrench, Car, Tag, CheckCircle2, Store,
   Soup, Flower2, Truck, HeartPulse, BookOpen, Laptop, ArrowRight, Sparkles, TrendingUp, X, SlidersHorizontal,
-  Zap, ThumbsUp, Loader2
+  Zap, ThumbsUp, Loader2, Briefcase
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
