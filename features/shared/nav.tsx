@@ -148,13 +148,13 @@ export function Nav() {
             </Link>
             
             <nav className="flex items-center gap-6">
-              <Link href="/marketplace" className={cn('text-sm font-medium transition', pathname === '/marketplace' ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}>Marketplace</Link>
+              <Link href="/marketplace" className={cn('text-sm font-medium transition', pathname === '/marketplace' ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}>Shop</Link>
               
-              <Link href="/marketplace?tab=gigs" className={cn('flex items-center gap-1.5 text-sm font-medium transition text-muted-foreground hover:text-teal-500')}>
+              <Link href="/gigs" className={cn('flex items-center gap-1.5 text-sm font-medium transition', pathname === '/gigs' ? 'text-teal-500' : 'text-muted-foreground hover:text-teal-500')}>
                 <Briefcase className="h-4 w-4" /> Gigs
               </Link>
               
-              <Link href="/marketplace?tab=buzz" className={cn('flex items-center gap-1.5 text-sm font-medium transition text-muted-foreground hover:text-orange-500')}>
+              <Link href="/buzz" className={cn('flex items-center gap-1.5 text-sm font-medium transition', pathname === '/buzz' ? 'text-orange-500' : 'text-muted-foreground hover:text-orange-500')}>
                 <Flame className="h-4 w-4" /> Buzz
               </Link>
 
@@ -253,14 +253,14 @@ export function Nav() {
 
           <Link href="/marketplace" onClick={handleBrowseClick} className={cn("relative flex flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors", pathname === '/marketplace' ? "text-primary" : "text-muted-foreground hover:text-foreground")}>
             <Search className="h-6 w-6" />
-            <span className="text-[10px] font-medium">Browse</span>
+            <span className="text-[10px] font-medium">Shop</span>
             {pathname === '/marketplace' && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-primary" />}
           </Link>
 
-          <Link href={session ? homeHref : '/'} className={cn("relative flex flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors", pathname === homeHref ? "text-primary" : "text-muted-foreground hover:text-foreground")}>
-            {isSeller ? <LayoutDashboard className="h-6 w-6" /> : <Home className="h-6 w-6" />}
-            <span className="text-[10px] font-medium">{isSeller ? (sellerIsUnpaid ? 'Pay' : 'Seller') : 'Buyer'}</span>
-            {pathname === homeHref && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-primary" />}
+          <Link href="/gigs" className={cn("relative flex flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors", pathname === '/gigs' ? "text-teal-500" : "text-muted-foreground hover:text-foreground")}>
+            <Briefcase className="h-6 w-6" />
+            <span className="text-[10px] font-medium">Gigs</span>
+            {pathname === '/gigs' && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-teal-500" />}
           </Link>
 
           {session ? (
@@ -284,19 +284,11 @@ export function Nav() {
             </Link>
           )}
 
-          {isSeller && !sellerIsUnpaid ? (
-            <Link href="/seller/listings/new" className={cn("relative flex flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors", pathname === '/seller/listings/new' ? "text-primary" : "text-muted-foreground hover:text-foreground")}>
-              <PlusCircle className="h-6 w-6" />
-              <span className="text-[10px] font-medium">Add</span>
-              {pathname === '/seller/listings/new' && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-primary" />}
-            </Link>
-          ) : (
-            <Link href="/buyer/favorites" className={cn("relative flex flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors", pathname === '/buyer/favorites' ? "text-primary" : "text-muted-foreground hover:text-foreground")}>
-              <Heart className="h-6 w-6" />
-              <span className="text-[10px] font-medium">Saved</span>
-              {pathname === '/buyer/favorites' && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-primary" />}
-            </Link>
-          )}
+          <Link href="/buzz" className={cn("relative flex flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors", pathname === '/buzz' ? "text-orange-500" : "text-muted-foreground hover:text-foreground")}>
+            <Flame className="h-6 w-6" />
+            <span className="text-[10px] font-medium">Buzz</span>
+            {pathname === '/buzz' && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-orange-500" />}
+          </Link>
 
           <button onClick={() => setMenuOpen(true)} className={cn("relative flex flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors", menuOpen ? "text-primary" : "text-muted-foreground hover:text-foreground")}>
             <MoreHorizontal className="h-6 w-6" />

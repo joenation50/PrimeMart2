@@ -3,249 +3,207 @@
 import { useEffect, useState } from 'react';
 import { createBrowserSupabase } from '@/lib/supabase-browser';
 import { useRouter } from 'next/navigation';
-import { 
-  ArrowLeft, Loader2, Heart, Image as ImageIcon, 
-  Send, MessageSquare, Store, CheckCircle2, X 
-} from 'lucide-react';
+import { MarketplaceTabs } from '@/components/marketplace-tabs';
+import { Flame, MessageSquare, Loader2, Plus, Send, Image as ImageIcon, X, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { formatDate } from '@/lib/format';
-import { cn } from '@/lib/utils';
 
-export default function BuzzFeedPage() {
+export default function BuzzPage() {
   const router = useRouter();
-  const [posts, setPosts] = useState<any[]>([]);
+  const [userProfile, setUserProfile] = useState<any>(null);
+  const [buzzPosts, setBuzzPosts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [currentUser, setCurrentUser] = useState<any>(null);
-  const [profile, setProfile] = useState<any>(null);
   
-  // Post creation state
-  const [content, setContent] = useState('');
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [posting, setPosting] = useState(false);
+  const [showPostModal, setShowPostModal] = useState(false);
+  const [buzzContent, setBuzzContent] = useState('');
+  const [buzzImage, setBuzzImage] = useState<File | null>(null);
+  const [buzzPreview, setBuzzPreview] = useState<string | null>(null);
+  const [postingBuzz, setPostingBuzz] = useState(false);
 
   useEffect(() => {
-    async function loadBuzz() {
+    async function fetchBuzz() {
       const supabase = createBrowserSupabase();
       const { data: { user } } = await supabase.auth.getUser();
-      setCurrentUser(user);
+      if (!user) { router.push('/login'); setLoading(false); return; }
 
-      if (user) {
-        const { data: userData } = await supabase.from('users').select('name, role, verification_level, seller_profiles(business_name, logo_url)').eq('id', user.id).single();
-        setProfile(userData);
-      }
+      const { data: profile } = await supabase
+        .from('users')
+        .select('id, name, verification_level, avatar_url, seller_profiles(business_name, logo_url)')
+        .eq('id', user.id)
+        .single();
+      if (profile) setUserProfile(profile);
 
-      // Fetch Posts
-      const { data } = await supabase
+      const { data: postsData } = await supabase
         .from('buzz_posts')
-        .select(`
-          *,
-          users(name, role, verification_level, seller_profiles(business_name, logo_url)),
-          buzz_likes(user_id)
-        `)
-        .order('created_at', { ascending: false });
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(30);
 
-      setPosts(data || []);
+      if (postsData && postsData.length > 0) {
+        // Fast & Bulletproof Merge to prevent join errors
+        const userIds = Array.from(new Set(postsData.map(p => p.user_id)));
+        const { data: usersData } = await supabase
+          .from('users')
+          .select('id, name, verification_level, avatar_url, seller_profiles(business_name, logo_url)')
+          .in('id', userIds);
+
+        const merged = postsData.map(post => {
+          const author = usersData?.find(u => u.id === post.user_id);
+          return { ...post, author };
+        });
+        setBuzzPosts(merged);
+      }
       setLoading(false);
-
-      // Subscribe to Realtime
-      const channel = supabase.channel('buzz_feed')
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'buzz_posts' }, async (payload) => {
-          // Fetch the full post with user data
-          const { data: newPost } = await supabase
-            .from('buzz_posts')
-            .select(`*, users(name, role, verification_level, seller_profiles(business_name, logo_url)), buzz_likes(user_id)`)
-            .eq('id', payload.new.id)
-            .single();
-          if (newPost) setPosts(prev => [newPost, ...prev]);
-        })
-        .subscribe();
-
-      return () => { supabase.removeChannel(channel); };
     }
-    loadBuzz();
-  }, []);
+    fetchBuzz();
+  }, [router]);
 
-  async function handleCreatePost(e: React.FormEvent) {
+  async function handlePostBuzz(e: React.FormEvent) {
     e.preventDefault();
-    if ((!content.trim() && !imageFile) || !currentUser) return;
+    if ((!buzzContent.trim() && !buzzImage) || !userProfile) return;
 
-    setPosting(true);
+    setPostingBuzz(true);
     const supabase = createBrowserSupabase();
-    let uploadedImageUrl = null;
-
+    
     try {
-      // 1. Upload image to Cloudinary if exists
-      if (imageFile) {
+      let uploadedImageUrl = null;
+      if (buzzImage) {
         const formData = new FormData();
-        formData.append('file', imageFile);
+        formData.append('file', buzzImage);
         formData.append('upload_preset', 'primemart_preset');
         const res = await fetch(`https://api.cloudinary.com/v1_1/za4q8nqh/image/upload`, { method: 'POST', body: formData });
         const data = await res.json();
-        uploadedImageUrl = data.secure_url;
+        if (data.secure_url) uploadedImageUrl = data.secure_url;
       }
 
-      // 2. Insert into database
-      await supabase.from('buzz_posts').insert({
-        user_id: currentUser.id,
-        content: content.trim(),
-        image_url: uploadedImageUrl
-      });
+      const { data: insertedPost, error } = await supabase.from('buzz_posts').insert({
+        user_id: userProfile.id,
+        content: buzzContent.trim(),
+        image_url: uploadedImageUrl,
+        repost_of: null 
+      }).select('*').single();
 
-      // Reset form
-      setContent('');
-      setImageFile(null);
-      setImagePreview(null);
-    } catch (err) {
-      alert("Failed to post.");
+      if (error) {
+        alert("Failed to post: " + error.message);
+      } else if (insertedPost) {
+        const newPost = { ...insertedPost, author: userProfile };
+        setBuzzPosts([newPost, ...buzzPosts]);
+        setBuzzContent('');
+        setBuzzImage(null);
+        setBuzzPreview(null);
+        setShowPostModal(false);
+      }
+    } catch (err: any) {
+      alert("Error: " + err.message);
     } finally {
-      setPosting(false);
+      setPostingBuzz(false);
     }
-  }
-
-  async function toggleLike(postId: string, isLiked: boolean) {
-    if (!currentUser) { router.push('/login'); return; }
-    const supabase = createBrowserSupabase();
-
-    if (isLiked) {
-      await supabase.from('buzz_likes').delete().eq('post_id', postId).eq('user_id', currentUser.id);
-      await supabase.rpc('decrement_buzz_like', { post_id: postId }); // Optional RPC, or just update count manually
-    } else {
-      await supabase.from('buzz_likes').insert({ post_id: postId, user_id: currentUser.id });
-    }
-
-    // Optimistic UI update
-    setPosts(prev => prev.map(p => {
-      if (p.id === postId) {
-        const newLikes = isLiked 
-          ? p.buzz_likes.filter((l: any) => l.user_id !== currentUser.id)
-          : [...p.buzz_likes, { user_id: currentUser.id }];
-        return { ...p, buzz_likes: newLikes };
-      }
-      return p;
-    }));
   }
 
   if (loading) return <div className="flex min-h-screen items-center justify-center bg-background"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
 
   return (
-    <div className="min-h-screen bg-background pb-32">
-      <header className="sticky top-0 z-50 flex items-center justify-between bg-background/90 px-4 py-4 backdrop-blur-md border-b border-border/50">
-        <div className="flex items-center gap-3">
-          <button onClick={() => router.back()} className="p-2 rounded-full hover:bg-secondary transition-colors">
-            <ArrowLeft className="h-5 w-5 text-foreground" />
-          </button>
-          <h1 className="text-xl font-bold text-foreground">Local Buzz</h1>
-        </div>
-      </header>
+    <div className="min-h-screen bg-background pb-24">
+      <MarketplaceTabs />
 
-      <div className="max-w-xl mx-auto px-4 mt-6">
-        
-        {/* CREATE POST FORM */}
-        {currentUser && (
-          <div className="bg-card border border-border rounded-3xl p-4 shadow-sm mb-8">
-            <div className="flex items-start gap-3">
-              <div className="relative h-10 w-10 shrink-0 rounded-full bg-secondary flex items-center justify-center overflow-hidden border border-border">
-                {profile?.seller_profiles?.logo_url ? (
-                  <Image src={profile.seller_profiles.logo_url} alt="Me" fill className="object-cover" />
-                ) : (
-                  <span className="font-bold text-muted-foreground">{profile?.name?.charAt(0) || 'U'}</span>
-                )}
-              </div>
-              <form onSubmit={handleCreatePost} className="flex-1">
-                <textarea
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  placeholder="What's happening in your business? Share an update..."
-                  className="w-full bg-transparent resize-none outline-none text-foreground placeholder:text-muted-foreground min-h-[80px] text-sm py-2"
-                />
-                
-                {imagePreview && (
-                  <div className="relative w-full h-48 rounded-xl overflow-hidden mb-3 border border-border">
-                    <Image src={imagePreview} alt="Preview" fill className="object-cover" />
-                    <button type="button" onClick={() => { setImageFile(null); setImagePreview(null); }} className="absolute top-2 right-2 bg-black/50 text-white p-1.5 rounded-full backdrop-blur-md">
-                      <X className="h-4 w-4" />
-                    </button>
+      <div className="pt-6 pb-4 px-4 max-w-xl mx-auto">
+        <h1 className="text-2xl font-black text-foreground flex items-center gap-2 mb-1">
+          <Flame className="h-5 w-5 text-orange-500" /> Local Buzz
+        </h1>
+        <p className="text-xs text-muted-foreground">See what's happening in your community.</p>
+      </div>
+
+      <div className="px-4 max-w-xl mx-auto pb-10">
+        {buzzPosts.length === 0 ? (
+          <div className="text-center py-20 text-muted-foreground">
+            <Flame className="h-10 w-10 mx-auto mb-3 opacity-20" />
+            <p className="text-sm">Nothing here yet. Start the buzz!</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {buzzPosts.map(post => {
+              const author = post.author || {};
+              const authorProfile = Array.isArray(author.seller_profiles) ? author.seller_profiles[0] : author.seller_profiles;
+              const displayName = authorProfile?.business_name || author.name || 'User';
+              const displayAvatar = authorProfile?.logo_url || author.avatar_url;
+
+              return (
+                <div key={post.id} className="bg-card border border-border rounded-xl p-4 shadow-sm hover:border-primary/30 transition-colors">
+                  <div className="flex items-center justify-between mb-2">
+                    <Link href={`/buzz/profile/${post.user_id}`} className="flex items-center gap-2.5 hover:opacity-80 transition-opacity">
+                      <div className="relative h-9 w-9 rounded-full bg-secondary flex items-center justify-center overflow-hidden border border-border">
+                        {displayAvatar ? <Image src={displayAvatar} alt="User" fill className="object-cover" /> : <span className="font-bold text-muted-foreground text-sm">{displayName?.charAt(0)}</span>}
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-foreground text-sm flex items-center gap-1">
+                          {displayName} {author.verification_level === 'verified' && <CheckCircle2 className="h-3 w-3 text-primary" />}
+                        </h3>
+                        <p className="text-[9px] text-muted-foreground">{formatDate(post.created_at)}</p>
+                      </div>
+                    </Link>
                   </div>
-                )}
-
-                <div className="flex items-center justify-between border-t border-border pt-3">
-                  <label className="cursor-pointer p-2 rounded-full hover:bg-secondary text-primary transition-colors">
-                    <ImageIcon className="h-5 w-5" />
-                    <input type="file" accept="image/*" className="hidden" onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) { setImageFile(file); setImagePreview(URL.createObjectURL(file)); }
-                    }} />
-                  </label>
-                  <button type="submit" disabled={posting || (!content.trim() && !imageFile)} className="flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">
-                    {posting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Post
-                  </button>
+                  
+                  <p className="text-sm text-foreground whitespace-pre-wrap mb-2">{post.content}</p>
+                  {post.image_url && <div className="relative w-full aspect-video rounded-lg overflow-hidden mb-2 border border-border"><Image src={post.image_url} alt="Buzz" fill className="object-cover" /></div>}
+                  
+                  <div className="flex items-center gap-3 border-t border-border pt-2 mt-2">
+                    <Link href={`/buzz/${post.id}`} className="flex items-center gap-1 text-[11px] font-bold text-muted-foreground hover:text-primary transition-colors">
+                      <MessageSquare className="h-3.5 w-3.5" /> View Post & Comments
+                    </Link>
+                  </div>
                 </div>
-              </form>
-            </div>
+              );
+            })}
           </div>
         )}
-
-        {/* FEED */}
-        <div className="space-y-4">
-          {posts.map((post) => {
-            const postProfile = Array.isArray(post.users?.seller_profiles) ? post.users.seller_profiles[0] : post.users?.seller_profiles;
-            const authorName = postProfile?.business_name || post.users?.name || 'User';
-            const isVerified = post.users?.verification_level === 'verified';
-            const isLiked = post.buzz_likes?.some((l: any) => l.user_id === currentUser?.id);
-
-            return (
-              <div key={post.id} className="bg-card border border-border rounded-3xl p-5 shadow-sm">
-                {/* Header */}
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="relative h-10 w-10 rounded-full bg-secondary flex items-center justify-center overflow-hidden border border-border">
-                    {postProfile?.logo_url ? (
-                      <Image src={postProfile.logo_url} alt={authorName} fill className="object-cover" />
-                    ) : (
-                      <span className="font-bold text-muted-foreground">{authorName.charAt(0)}</span>
-                    )}
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-foreground text-sm flex items-center gap-1">
-                      {authorName} {isVerified && <CheckCircle2 className="h-3.5 w-3.5 text-primary" />}
-                    </h3>
-                    <p className="text-[10px] text-muted-foreground">{formatDate(post.created_at)}</p>
-                  </div>
-                </div>
-
-                {/* Content */}
-                <p className="text-sm text-foreground whitespace-pre-wrap mb-3">{post.content}</p>
-                
-                {/* Image */}
-                {post.image_url && (
-                  <div className="relative w-full aspect-video rounded-2xl overflow-hidden mb-4 border border-border bg-secondary">
-                    <Image src={post.image_url} alt="Buzz attachment" fill className="object-cover" />
-                  </div>
-                )}
-
-                {/* Actions */}
-                <div className="flex items-center gap-4 border-t border-border pt-3">
-                  <button 
-                    onClick={() => toggleLike(post.id, isLiked)}
-                    className={cn("flex items-center gap-1.5 text-xs font-bold transition-colors", isLiked ? "text-red-500" : "text-muted-foreground hover:text-foreground")}
-                  >
-                    <Heart className={cn("h-4 w-4", isLiked && "fill-red-500")} />
-                    {post.buzz_likes?.length || 0} Likes
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-
-          {posts.length === 0 && (
-            <div className="text-center py-20 text-muted-foreground">
-              <MessageSquare className="h-12 w-12 mx-auto mb-3 opacity-20" />
-              <p>No buzz yet. Be the first to post!</p>
-            </div>
-          )}
-        </div>
       </div>
+
+      <button 
+        onClick={() => setShowPostModal(true)}
+        className="fixed bottom-24 right-5 w-14 h-14 bg-primary text-primary-foreground rounded-full shadow-2xl flex items-center justify-center hover:scale-110 transition-transform z-50 border-4 border-background"
+      >
+        <Plus className="h-6 w-6" />
+      </button>
+
+      {showPostModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md bg-card border border-border rounded-3xl p-5 shadow-2xl relative">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-black">Create Buzz</h2>
+              <button onClick={() => setShowPostModal(false)} className="p-1.5 rounded-full bg-secondary hover:bg-secondary/80"><X className="h-5 w-5" /></button>
+            </div>
+            
+            <form onSubmit={handlePostBuzz} className="flex flex-col gap-3">
+              <textarea 
+                value={buzzContent} 
+                onChange={(e) => setBuzzContent(e.target.value)} 
+                placeholder="Share an update, ask a question, or post a restock alert..." 
+                className="w-full bg-background border border-border rounded-xl p-3 resize-none outline-none text-foreground placeholder:text-muted-foreground min-h-[120px] text-sm" 
+                autoFocus
+              />
+              
+              {buzzPreview && (
+                <div className="relative w-full h-32 rounded-xl overflow-hidden border border-border">
+                  <Image src={buzzPreview} alt="Preview" fill className="object-cover" />
+                  <button type="button" onClick={() => { setBuzzImage(null); setBuzzPreview(null); }} className="absolute top-2 right-2 bg-black/50 text-white p-1 rounded-full"><X className="h-4 w-4" /></button>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between pt-2">
+                <label className="cursor-pointer flex items-center gap-2 text-sm font-bold text-primary bg-primary/10 px-4 py-2 rounded-xl hover:bg-primary/20 transition-colors">
+                  <ImageIcon className="h-4 w-4" /> Add Image
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setBuzzImage(f); setBuzzPreview(URL.createObjectURL(f)); } }} />
+                </label>
+                
+                <button type="submit" disabled={postingBuzz || (!buzzContent.trim() && !buzzImage)} className="flex items-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50">
+                  {postingBuzz ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Post
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
