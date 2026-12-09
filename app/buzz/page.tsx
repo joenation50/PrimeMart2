@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation';
 import { 
   Flame, MessageSquare, Loader2, Plus, Send, Image as ImageIcon, X, 
   CheckCircle2, Heart, Repeat2, Share2, Smile, Bookmark, BookmarkCheck,
-  Sparkles, TrendingUp, ThumbsUp, Laugh, Zap, CornerDownRight, RefreshCw
+  Sparkles, TrendingUp, ThumbsUp, Laugh, Zap, CornerDownRight, RefreshCw,
+  MoreHorizontal
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -30,7 +31,6 @@ const REACTIONS = [
 
 function renderContent(text: string) {
   if (!text) return null;
-  // Split by hashtags, mentions, and URLs
   const parts = text.split(/(\s+)/);
   return parts.map((part, i) => {
     if (part.startsWith('#')) return <Link key={i} href={`/buzz/tag/${part.replace('#', '')}`} className="text-primary hover:underline font-bold">{part}</Link>;
@@ -69,7 +69,10 @@ export default function BuzzPage() {
   // Comments State
   const [comments, setComments] = useState<any[]>([]);
   const [commentText, setCommentText] = useState('');
+  const [commentImage, setCommentImage] = useState<File | null>(null);
+  const [commentPreview, setCommentPreview] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<any>(null);
+  const [submittingComment, setSubmittingComment] = useState(false);
 
   // Animation State
   const [likedAnimations, setLikedAnimations] = useState<Record<string, boolean>>({});
@@ -114,7 +117,7 @@ export default function BuzzPage() {
         supabase.from('buzz_bookmarks').select('post_id').eq('user_id', user.id).in('post_id', postIds)
       ]);
 
-      const newPosts = postsData.map((post: any) => {
+      const newPosts = (postsData as any[]).map((post: any) => {
         const author = authorsRes.data?.find(u => u.id === post.user_id);
         const likes = likesRes.data?.filter(l => l.post_id === post.id) || [];
         const commentCount = commentsRes.data?.filter(c => c.post_id === post.id).length || 0;
@@ -162,11 +165,7 @@ export default function BuzzPage() {
     
     setBuzzPosts(prev => prev.map(p => {
       if (p.id === postId) {
-        return {
-          ...p,
-          hasLiked: !isRemoving,
-          reactionType: isRemoving ? null : reactionType,
-        };
+        return { ...p, hasLiked: !isRemoving, reactionType: isRemoving ? null : reactionType };
       }
       return p;
     }));
@@ -229,13 +228,52 @@ export default function BuzzPage() {
   async function openComments(postId: string) {
     setActivePostId(postId);
     const supabase = createBrowserSupabase();
+    // FIXED: Supabase v2 syntax
     const { data } = await supabase.from('buzz_comments')
       .select('*, users(name, avatar_url, seller_profiles(business_name, logo_url))')
-      .eq('post_id', postId).order('created_at', 'asc');
+      .eq('post_id', postId).order('created_at', { ascending: true });
     setComments(data || []);
   }
 
-  // --- RENDER ---
+  async function submitComment(e: React.FormEvent) {
+    e.preventDefault();
+    if ((!commentText.trim() && !commentImage) || !activePostId || submittingComment) return;
+
+    setSubmittingComment(true);
+    const supabase = createBrowserSupabase();
+    
+    let uploadedImageUrl = null;
+    if (commentImage) {
+      const formData = new FormData();
+      formData.append('file', commentImage);
+      formData.append('upload_preset', 'primemart_preset');
+      const res = await fetch(`https://api.cloudinary.com/v1_1/za4q8nqh/image/upload`, { method: 'POST', body: formData });
+      const data = await res.json();
+      uploadedImageUrl = data.secure_url;
+    }
+
+    const newComment = {
+      post_id: activePostId,
+      user_id: userProfile.id,
+      content: uploadedImageUrl || commentText.trim(),
+      parent_id: replyTo?.id || null
+    };
+
+    const { data, error } = await supabase
+      .from('buzz_comments')
+      .insert(newComment)
+      .select('*, users(name, avatar_url, seller_profiles(business_name, logo_url))')
+      .single();
+
+    if (!error && data) {
+      if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(30);
+      setComments([...comments, data]);
+      setCommentText(''); setCommentImage(null); setCommentPreview(null); setReplyTo(null);
+      setBuzzPosts(prev => prev.map(p => p.id === activePostId ? { ...p, commentCount: p.commentCount + 1 } : p));
+    }
+    setSubmittingComment(false);
+  }
+
   if (loading) return (
     <div className="min-h-screen bg-background p-4 max-w-xl mx-auto space-y-4">
       {[1, 2, 3].map(i => (
@@ -249,8 +287,6 @@ export default function BuzzPage() {
 
   return (
     <div className="min-h-screen bg-background pb-24">
-      
-      {/* HEADER */}
       <div className="pt-6 pb-4 px-4 max-w-xl mx-auto sticky top-0 bg-background/90 backdrop-blur-xl z-40 border-b border-border/50 flex justify-between items-center">
         <h1 className="text-2xl font-black flex items-center gap-2"><Flame className="h-5 w-5 text-orange-500" /> Buzz</h1>
         <button onClick={() => fetchPosts(0, true)} className="p-2 rounded-full hover:bg-secondary transition-colors"><RefreshCw className="h-5 w-5 text-muted-foreground" /></button>
@@ -289,19 +325,9 @@ export default function BuzzPage() {
                 <button className="p-1.5 text-muted-foreground"><MoreHorizontal className="h-4 w-4" /></button>
               </div>
               
-              {/* CONTENT OR GRADIENT */}
-              <div 
-                className={cn("relative cursor-pointer overflow-hidden rounded-xl mb-3", displayPost.gradient_bg && "p-6 min-h-[150px] flex items-center justify-center text-center")}
-                onClick={() => handleReact(displayPost.id, 'like')}
-              >
-                {displayPost.gradient_bg ? (
-                  <div className={cn("absolute inset-0 opacity-90", displayPost.gradient_bg)} />
-                ) : null}
-                
-                <p className={cn("relative z-10 whitespace-pre-wrap leading-relaxed", displayPost.gradient_bg ? "text-white text-xl font-black" : "text-[15px] text-foreground")}>
-                  {renderContent(displayPost.content)}
-                </p>
-
+              <div className={cn("relative cursor-pointer overflow-hidden rounded-xl mb-3", displayPost.gradient_bg && "p-6 min-h-[150px] flex items-center justify-center text-center")} onClick={() => handleReact(displayPost.id, 'like')}>
+                {displayPost.gradient_bg ? <div className={cn("absolute inset-0 opacity-90", displayPost.gradient_bg)} /> : null}
+                <p className={cn("relative z-10 whitespace-pre-wrap leading-relaxed", displayPost.gradient_bg ? "text-white text-xl font-black" : "text-[15px] text-foreground")}>{renderContent(displayPost.content)}</p>
                 {displayPost.image_url && !displayPost.gradient_bg && (
                   <div className="relative w-full aspect-video rounded-lg overflow-hidden mt-2 border border-border">
                     <Image src={displayPost.image_url} alt="Buzz" fill className="object-cover" />
@@ -309,26 +335,17 @@ export default function BuzzPage() {
                 )}
               </div>
               
-              {/* ACTIONS */}
               <div className="flex items-center justify-between border-t border-border pt-3 mt-1 relative">
-                {/* Reaction Popup */}
                 {activeReactionPostId === displayPost.id && (
                   <div className="absolute -top-12 left-0 bg-card border border-border shadow-xl rounded-full flex gap-1 p-1.5 animate-in zoom-in-95 z-50">
                     {REACTIONS.map(r => (
-                      <button key={r.type} onClick={() => handleReact(displayPost.id, r.type)} className="p-2 hover:bg-secondary rounded-full transition-transform hover:scale-125">
-                        <r.icon className={cn("h-5 w-5", r.color, r.fill)} />
-                      </button>
+                      <button key={r.type} onClick={() => handleReact(displayPost.id, r.type)} className="p-2 hover:bg-secondary rounded-full transition-transform hover:scale-125"><r.icon className={cn("h-5 w-5", r.color, r.fill)} /></button>
                     ))}
                   </div>
                 )}
 
-                <button 
-                  onClick={() => setActiveReactionPostId(activeReactionPostId === displayPost.id ? null : displayPost.id)}
-                  onDoubleClick={() => handleReact(displayPost.id, 'like')}
-                  className={cn("flex items-center gap-1.5 text-[13px] font-bold transition-transform active:scale-90", post.hasLiked ? "text-red-500" : "text-muted-foreground")}
-                >
-                  <Heart className={cn("h-5 w-5", post.hasLiked && "fill-red-500")} /> 
-                  {post.likes.length > 0 ? post.likes.length : ''}
+                <button onClick={() => setActiveReactionPostId(activeReactionPostId === displayPost.id ? null : displayPost.id)} onDoubleClick={() => handleReact(displayPost.id, 'like')} className={cn("flex items-center gap-1.5 text-[13px] font-bold transition-transform active:scale-90", post.hasLiked ? "text-red-500" : "text-muted-foreground")}>
+                  <Heart className={cn("h-5 w-5", post.hasLiked && "fill-red-500")} /> {post.likes.length > 0 ? post.likes.length : ''}
                 </button>
 
                 <button onClick={() => openComments(displayPost.id)} className="flex items-center gap-1.5 text-[13px] font-bold text-muted-foreground active:scale-90 transition-transform">
@@ -346,17 +363,14 @@ export default function BuzzPage() {
             </div>
           );
         })}
-
         {loadingMore && <div className="flex justify-center py-6"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>}
         {!hasMore && buzzPosts.length > 0 && <p className="text-center text-xs text-muted-foreground py-6">You're all caught up! 🎉</p>}
       </div>
 
-      {/* CREATE POST BUTTON */}
       <button onClick={() => setShowPostModal(true)} className="fixed bottom-28 right-5 w-14 h-14 bg-primary text-primary-foreground rounded-full shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all z-40 border-4 border-background">
         <Plus className="h-6 w-6" />
       </button>
 
-      {/* CREATE POST MODAL */}
       {showPostModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in">
           <div className="w-full max-w-md bg-card border border-border rounded-3xl p-5 shadow-2xl animate-in zoom-in-95">
@@ -366,15 +380,9 @@ export default function BuzzPage() {
             </div>
             
             <form onSubmit={handlePostBuzz} className="flex flex-col gap-3">
-              <div className={cn("rounded-xl transition-all", selectedGradient && "p-4 text-white font-bold")}>
+              <div className={cn("rounded-xl transition-all", selectedGradient && "p-4 text-white font-bold relative")}>
                 {selectedGradient && <div className={cn("absolute inset-0 opacity-90 rounded-xl -z-10", selectedGradient)} />}
-                <textarea 
-                  value={buzzContent} 
-                  onChange={(e) => setBuzzContent(e.target.value)} 
-                  placeholder="What's happening?" 
-                  className={cn("w-full bg-transparent border-none resize-none outline-none min-h-[120px] text-lg placeholder:text-muted-foreground", selectedGradient && "placeholder:text-white/50 text-center font-bold")} 
-                  autoFocus
-                />
+                <textarea value={buzzContent} onChange={(e) => setBuzzContent(e.target.value)} placeholder="What's happening?" className={cn("w-full bg-transparent border-none resize-none outline-none min-h-[120px] text-lg placeholder:text-muted-foreground", selectedGradient && "placeholder:text-white/50 text-center font-bold")} autoFocus />
               </div>
 
               {buzzPreview && (
@@ -384,7 +392,6 @@ export default function BuzzPage() {
                 </div>
               )}
 
-              {/* GRADIENT PICKER */}
               <div className="flex gap-2 overflow-x-auto py-2">
                 <span className="text-xs font-bold text-muted-foreground self-center mr-1">BG:</span>
                 {GRADIENTS.map(g => (
@@ -407,7 +414,6 @@ export default function BuzzPage() {
         </div>
       )}
 
-      {/* COMMENTS MODAL (With Reply threading) */}
       {activePostId && (
         <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:p-4 animate-in fade-in" onClick={() => setActivePostId(null)}>
           <div className="w-full sm:max-w-md h-[80vh] bg-background sm:rounded-3xl rounded-t-3xl flex flex-col animate-in slide-in-from-bottom-full duration-300" onClick={e => e.stopPropagation()}>
@@ -418,11 +424,12 @@ export default function BuzzPage() {
             
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
               {comments.length === 0 ? (
-                <p className="text-center text-sm text-muted-foreground py-10">No comments yet.</p>
+                <p className="text-center text-sm text-muted-foreground py-10">No comments yet. Be the first!</p>
               ) : (
                 comments.map(c => {
                   const cProfile = Array.isArray(c.users?.seller_profiles) ? c.users.seller_profiles[0] : c.users?.seller_profiles;
                   const cName = cProfile?.business_name || c.users?.name;
+                  const isImg = c.content.startsWith('http');
                   return (
                     <div key={c.id} className="flex gap-3">
                       <div className="relative h-8 w-8 shrink-0 rounded-full bg-secondary overflow-hidden border border-border">
@@ -431,7 +438,7 @@ export default function BuzzPage() {
                       <div className="flex-1">
                         <div className="bg-secondary/50 rounded-2xl rounded-tl-sm px-3 py-2">
                           <p className="font-bold text-[13px] text-foreground mb-0.5">{cName}</p>
-                          <p className="text-sm text-foreground">{c.content}</p>
+                          {isImg ? <div className="relative w-32 h-32 rounded-lg overflow-hidden mt-1"><Image src={c.content} alt="Pic" fill className="object-cover" /></div> : <p className="text-sm text-foreground">{c.content}</p>}
                         </div>
                         <div className="flex items-center gap-4 mt-1 ml-1 text-[10px] text-muted-foreground">
                           <span>{formatDate(c.created_at)}</span>
@@ -451,20 +458,26 @@ export default function BuzzPage() {
                   <button onClick={() => setReplyTo(null)}><X className="h-3 w-3" /></button>
                 </div>
               )}
-              <form onSubmit={(e) => { e.preventDefault(); /* submit logic */ }} className="flex items-center gap-2">
-                <input 
-                  type="text" value={commentText} onChange={(e) => setCommentText(e.target.value)} placeholder="Add a comment..." 
-                  className="flex-1 bg-secondary border border-border rounded-full px-4 py-2.5 text-sm focus:outline-none focus:border-primary/50"
-                />
-                <button type="submit" disabled={!commentText.trim()} className="p-2.5 rounded-full bg-primary text-primary-foreground disabled:opacity-50 active:scale-90 transition-transform">
-                  <Send className="h-4 w-4" />
+              {commentPreview && (
+                <div className="relative w-16 h-16 rounded-lg overflow-hidden mb-2 border border-border">
+                  <Image src={commentPreview} alt="Upload" fill className="object-cover" />
+                  <button onClick={() => { setCommentImage(null); setCommentPreview(null); }} className="absolute top-0 right-0 bg-black/60 p-1 rounded-bl-lg text-white"><X className="h-3 w-3" /></button>
+                </div>
+              )}
+              <form onSubmit={submitComment} className="flex items-center gap-2">
+                <label className="p-2.5 rounded-full text-muted-foreground hover:text-primary transition-colors cursor-pointer bg-secondary">
+                  <ImageIcon className="h-5 w-5" />
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setCommentImage(f); setCommentPreview(URL.createObjectURL(f)); } }} />
+                </label>
+                <input type="text" value={commentText} onChange={(e) => setCommentText(e.target.value)} placeholder="Add a comment..." className="flex-1 bg-secondary border border-border rounded-full px-4 py-2.5 text-sm focus:outline-none focus:border-primary/50" />
+                <button type="submit" disabled={(!commentText.trim() && !commentImage) || submittingComment} className="p-2.5 rounded-full bg-primary text-primary-foreground disabled:opacity-50 active:scale-90 transition-transform">
+                  {submittingComment ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                 </button>
               </form>
             </div>
           </div>
         </div>
       )}
-
     </div>
   );
 }
