@@ -30,7 +30,7 @@ function formatWhatsAppTime(dateString: string) {
 }
 
 // Helper to check if user is online (active in last 5 mins)
-function isUserOnline(lastActiveAt: string) {
+function isUserOnline(lastActiveAt: string | null | undefined) {
   if (!lastActiveAt) return false;
   const lastActive = new Date(lastActiveAt).getTime();
   const now = new Date().getTime();
@@ -78,7 +78,7 @@ export default function InboxPage() {
 
   async function fetchConversations(userId: string, supabase: any) {
     // 1. Fetch base conversations
-    const { data: convos, error } = await supabase
+    const { data: convosData, error } = await supabase
       .from('conversations')
       .select(`
         *,
@@ -89,10 +89,13 @@ export default function InboxPage() {
       .or(`buyer_id.eq.${userId},seller_id.eq.${userId}`)
       .order('last_message_at', { ascending: false });
 
-    if (error || !convos) {
+    if (error || !convosData) {
       setLoading(false);
       return;
     }
+
+    // ✅ Explicit cast — prevents "Parameter implicitly has 'any' type" build error
+    const convos = convosData as any[];
 
     if (convos.length === 0) {
       setConversations([]);
@@ -100,30 +103,34 @@ export default function InboxPage() {
       return;
     }
 
-    const convoIds = convos.map(c => c.id);
+    const convoIds = convos.map((c: any) => c.id);
 
     // 2. Fetch the latest message for each conversation
-    const { data: messages } = await supabase
+    const { data: messagesData } = await supabase
       .from('messages')
       .select('*')
       .in('conversation_id', convoIds)
       .order('created_at', { ascending: false });
 
+    const messages = (messagesData || []) as any[];
+
     // 3. Fetch unread counts per conversation
-    const { data: unreadData } = await supabase
+    const { data: unreadDataRaw } = await supabase
       .from('messages')
       .select('conversation_id')
       .in('conversation_id', convoIds)
       .eq('is_read', false)
       .neq('sender_id', userId);
 
+    const unreadData = (unreadDataRaw || []) as any[];
+
     // Merge all data together
-    const mergedData = convos.map(chat => {
-      const chatMessages = messages?.filter(m => m.conversation_id === chat.id) || [];
+    const mergedData = convos.map((chat: any) => {
+      const chatMessages = messages.filter((m: any) => m.conversation_id === chat.id);
       const lastMsg = chatMessages[0] || null;
       
       // Count unread for this specific chat
-      const unreadCount = unreadData?.filter(u => u.conversation_id === chat.id).length || 0;
+      const unreadCount = unreadData.filter((u: any) => u.conversation_id === chat.id).length;
       
       // Determine if the last message was sent by me, and if it's read
       const isLastMsgMine = lastMsg?.sender_id === userId;
@@ -144,7 +151,7 @@ export default function InboxPage() {
 
   // Filter conversations based on Search and Tabs
   const filteredConversations = useMemo(() => {
-    return conversations.filter(chat => {
+    return conversations.filter((chat: any) => {
       // 1. Tab Filter
       if (activeTab === 'buying' && chat.buyer_id !== currentUser?.id) return false;
       if (activeTab === 'selling' && chat.seller_id !== currentUser?.id) return false;
@@ -254,7 +261,7 @@ export default function InboxPage() {
           </div>
         ) : (
           <div className="flex flex-col">
-            {filteredConversations.map((chat) => {
+            {filteredConversations.map((chat: any) => {
               const isBuyer = chat.buyer_id === currentUser.id;
               const otherPerson = isBuyer ? chat.seller : chat.buyer;
               const otherProfile = Array.isArray(otherPerson?.seller_profiles) ? otherPerson.seller_profiles[0] : otherPerson?.seller_profiles;
