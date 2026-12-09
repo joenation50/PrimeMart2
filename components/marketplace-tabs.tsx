@@ -15,14 +15,14 @@ export function MarketplaceTabs() {
   ];
 
   return (
-    <div className="sticky top-0 z-50 w-full px-4 pt-3 pb-2 bg-background/95 backdrop-blur-xl border-b border-border/50">
-      <div className="max-w-xl mx-auto flex bg-secondary/50 border border-border shadow-sm rounded-xl p-1">
+    <div className="w-full px-0 pb-1 pt-4 sm:pt-5">
+      <div className="mx-auto flex w-full max-w-xl rounded-2xl border border-border/70 bg-secondary/45 p-1.5 shadow-sm backdrop-blur-xl">
         {tabs.map((tab) => (
           <Link
             key={tab.path}
             href={tab.path}
             className={cn(
-              "flex-1 flex flex-col items-center justify-center gap-1 py-1.5 rounded-lg transition-all",
+              "flex min-h-11 flex-1 flex-col items-center justify-center gap-1 rounded-xl py-1.5 transition-all",
               pathname === tab.path ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
             )}
           >

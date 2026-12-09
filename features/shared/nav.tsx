@@ -59,6 +59,17 @@ export function Nav() {
     return () => subscription.unsubscribe();
   }, []);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [menuOpen]);
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
   // HEARTBEAT TRACKER
   useEffect(() => {
     if (!session?.user?.id) return;
@@ -186,7 +197,7 @@ export function Nav() {
       </header>
 
       {/* MOBILE HEADER */}
-      <header className="sticky top-0 z-40 w-full md:hidden flex h-16 items-center justify-between px-4 border-b border-border bg-background/80 backdrop-blur-xl">
+      <header className="sticky top-0 z-40 flex h-16 w-full items-center justify-between border-b border-border bg-background/88 px-4 backdrop-blur-xl md:hidden">
         <Link href="/" className="flex items-center">
           <Image src="/logo-black.png" alt={SITE_NAME} width={100} height={25} className="h-6 w-auto block dark:hidden" />
           <Image src="/logo-white.png" alt={SITE_NAME} width={100} height={25} className="h-6 w-auto hidden dark:block" />
@@ -214,8 +225,8 @@ export function Nav() {
       </header>
 
       {/* MOBILE DOCK */}
-      <div className="fixed bottom-0 left-0 right-0 z-50 p-4 pb-safe transform-gpu md:hidden pointer-events-none">
-        <nav className="pointer-events-auto relative mx-auto flex max-w-md items-center justify-between overflow-hidden rounded-full border border-border/50 bg-background/70 px-2 py-3 shadow-2xl backdrop-blur-xl">
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-3 pb-safe pt-3 md:hidden">
+        <nav aria-label="Primary navigation" className="pointer-events-auto relative mx-auto flex min-h-[4.25rem] max-w-md items-center justify-between overflow-hidden rounded-[1.6rem] border border-border/70 bg-background/85 px-2 py-2 shadow-[0_-12px_40px_-18px_rgba(0,0,0,.55),0_10px_35px_-18px_rgba(0,0,0,.35)] backdrop-blur-2xl">
           <div className="absolute inset-0 -z-10 bg-gradient-to-r from-primary/10 via-transparent to-primary/10" />
 
           <Link href="/marketplace" className={cn("relative flex flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors", pathname === '/marketplace' ? "text-primary" : "text-muted-foreground hover:text-foreground")}>

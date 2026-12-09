@@ -17,9 +17,9 @@ export function GlobalLayout({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="app-viewport flex min-h-[100svh] min-w-0 flex-col">
       <Nav />
-      <main className="flex-1 pb-36 md:pb-0">
+      <main className="site-main min-w-0 flex-1 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:pb-0">
         {children}
       </main>
       <Footer />
