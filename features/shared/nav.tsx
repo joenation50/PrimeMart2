@@ -7,9 +7,9 @@ import { useState, useEffect } from 'react';
 import { useTheme } from 'next-themes';
 import { 
   Bell, User, LogOut, LayoutDashboard, Heart, Shield, 
-  Sun, Moon, Home, Search, MoreHorizontal, 
-  ChevronRight, PlusCircle, Sparkles, BarChart, Settings, Star, Flag,
-  Mail, Phone, MessageCircle, Facebook, MessageSquare, Flame, Briefcase
+  Sun, Moon, Search, MoreHorizontal, 
+  ChevronRight, PlusCircle, BarChart, Settings, Star, 
+  Mail, MessageCircle, Facebook, MessageSquare, Flame, Briefcase, X
 } from 'lucide-react';
 import { createBrowserSupabase } from '@/lib/supabase-browser';
 import { cn } from '@/lib/utils';
@@ -21,7 +21,6 @@ export function Nav() {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [showAuthPrompt, setShowAuthPrompt] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
   
   const [session, setSession] = useState<any>(null);
@@ -29,6 +28,7 @@ export function Nav() {
   const [loading, setLoading] = useState(true);
   const [unreadCount, setUnreadCount] = useState(0);
 
+  // Handle initial mount & auth
   useEffect(() => {
     setMounted(true);
     const supabase = createBrowserSupabase();
@@ -59,6 +59,7 @@ export function Nav() {
     return () => subscription.unsubscribe();
   }, []);
 
+  // Prevent background scrolling when "More" menu is open
   useEffect(() => {
     if (!menuOpen) return;
     const previousOverflow = document.body.style.overflow;
@@ -66,11 +67,12 @@ export function Nav() {
     return () => { document.body.style.overflow = previousOverflow; };
   }, [menuOpen]);
 
+  // Close menu automatically on page navigation
   useEffect(() => {
     setMenuOpen(false);
   }, [pathname]);
 
-  // HEARTBEAT TRACKER
+  // HEARTBEAT TRACKER (Updates last_active_at)
   useEffect(() => {
     if (!session?.user?.id) return;
     const updateActivity = async () => {
@@ -82,7 +84,7 @@ export function Nav() {
     return () => clearInterval(interval);
   }, [session]);
 
-  // UNREAD BADGE
+  // UNREAD MESSAGE BADGE TRACKER
   useEffect(() => {
     if (!session?.user?.id) { setUnreadCount(0); return; }
     const supabase = createBrowserSupabase();
@@ -119,22 +121,22 @@ export function Nav() {
   return (
     <>
       {/* DESKTOP NAV */}
-      <header className="sticky top-0 z-50 w-full hidden md:block border-b border-border bg-background/80 backdrop-blur-xl">
+      <header className="sticky top-0 z-50 w-full hidden md:block border-b border-border bg-background/80 backdrop-blur-xl transition-all duration-300">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-8">
-            <Link href="/" className="flex items-center">
+            <Link href="/" className="flex items-center transition hover:opacity-80">
               <Image src="/logo-black.png" alt={SITE_NAME} width={140} height={35} priority className="h-8 w-auto object-contain block dark:hidden" />
               <Image src="/logo-white.png" alt={SITE_NAME} width={140} height={35} priority className="h-8 w-auto object-contain hidden dark:block" />
             </Link>
             
             <nav className="flex items-center gap-6">
-              <Link href="/marketplace" className={cn('text-sm font-medium transition', pathname === '/marketplace' ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}>Shop</Link>
+              <Link href="/marketplace" className={cn('text-sm font-medium transition-colors', pathname === '/marketplace' ? 'text-primary' : 'text-muted-foreground hover:text-foreground')}>Shop</Link>
               
-              <Link href="/gigs" className={cn('flex items-center gap-1.5 text-sm font-medium transition', pathname === '/gigs' ? 'text-teal-500' : 'text-muted-foreground hover:text-teal-500')}>
+              <Link href="/gigs" className={cn('flex items-center gap-1.5 text-sm font-medium transition-colors', pathname === '/gigs' ? 'text-teal-500' : 'text-muted-foreground hover:text-teal-500')}>
                 <Briefcase className="h-4 w-4" /> Gigs
               </Link>
               
-              <Link href="/buzz" className={cn('flex items-center gap-1.5 text-sm font-medium transition', pathname === '/buzz' ? 'text-orange-500' : 'text-muted-foreground hover:text-orange-500')}>
+              <Link href="/buzz" className={cn('flex items-center gap-1.5 text-sm font-medium transition-colors', pathname === '/buzz' ? 'text-orange-500' : 'text-muted-foreground hover:text-orange-500')}>
                 <Flame className="h-4 w-4" /> Buzz
               </Link>
 
@@ -146,16 +148,16 @@ export function Nav() {
 
               {isSeller && !sellerIsUnpaid && (
                 <>
-                  <Link href="/seller" className={cn('flex items-center gap-1.5 text-sm font-medium transition', pathname === '/seller' ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}>
+                  <Link href="/seller" className={cn('flex items-center gap-1.5 text-sm font-medium transition-colors', pathname === '/seller' ? 'text-primary' : 'text-muted-foreground hover:text-foreground')}>
                     <LayoutDashboard className="h-4 w-4" /> Dashboard
                   </Link>
-                  <Link href="/seller/listings/new" className={cn('flex items-center gap-1.5 text-sm font-medium transition text-muted-foreground hover:text-primary')}>
+                  <Link href="/seller/listings/new" className={cn('flex items-center gap-1.5 text-sm font-medium transition-colors text-muted-foreground hover:text-primary')}>
                     <PlusCircle className="h-4 w-4" /> Add Listing
                   </Link>
                 </>
               )}
-              {isSeller && sellerIsUnpaid && <Link href="/seller/paywall" className="text-sm font-medium text-primary hover:underline">Activate Account</Link>}
-              {isBuyer && <Link href="/buyer" className={cn('text-sm font-medium transition', pathname.startsWith('/buyer') ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}>My Hub</Link>}
+              {isSeller && sellerIsUnpaid && <Link href="/seller/paywall" className="text-sm font-bold text-primary hover:underline bg-primary/10 px-3 py-1.5 rounded-full">Activate Account</Link>}
+              {isBuyer && <Link href="/buyer" className={cn('text-sm font-medium transition-colors', pathname.startsWith('/buyer') ? 'text-primary' : 'text-muted-foreground hover:text-foreground')}>My Hub</Link>}
             </nav>
           </div>
 
@@ -169,7 +171,7 @@ export function Nav() {
             {!session && (
               <>
                 <Link href="/login" className="text-sm font-medium text-muted-foreground hover:text-foreground">Sign in</Link>
-                <Link href="/signup" className="rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/90">Get Started</Link>
+                <Link href="/signup" className="rounded-full bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition hover:bg-primary/90 shadow-sm">Get Started</Link>
               </>
             )}
 
@@ -178,16 +180,16 @@ export function Nav() {
                 <Link href="/messages" className="relative flex h-9 w-9 items-center justify-center rounded-full border border-border hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors">
                   <MessageSquare className="h-4 w-4" />
                   {unreadCount > 0 && (
-                    <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white border-2 border-background">{unreadCount > 9 ? '9+' : unreadCount}</span>
+                    <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white border-2 border-background animate-in zoom-in">{unreadCount > 9 ? '9+' : unreadCount}</span>
                   )}
                 </Link>
-                <Link href={isSeller ? "/seller/notifications" : "/buyer/notifications"} className="relative flex h-9 w-9 items-center justify-center rounded-full border border-border hover:bg-secondary">
+                <Link href={isSeller ? "/seller/notifications" : "/buyer/notifications"} className="relative flex h-9 w-9 items-center justify-center rounded-full border border-border hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors">
                   <Bell className="h-4 w-4" />
                 </Link>
-                <Link href={isSeller ? "/seller/account" : "/buyer/account"} className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-sm font-semibold hover:opacity-80">
+                <Link href={isSeller ? "/seller/account" : "/buyer/account"} className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-sm font-bold hover:opacity-80 transition-opacity">
                   {session.user.email?.charAt(0).toUpperCase()}
                 </Link>
-                <button onClick={signOut} className="flex h-9 w-9 items-center justify-center rounded-full border border-border text-muted-foreground hover:bg-secondary hover:text-foreground">
+                <button onClick={signOut} className="flex h-9 w-9 items-center justify-center rounded-full border border-border text-muted-foreground hover:bg-red-500/10 hover:text-red-500 hover:border-red-500/20 transition-all">
                   <LogOut className="h-4 w-4" />
                 </button>
               </>
@@ -204,7 +206,7 @@ export function Nav() {
         </Link>
         <div className="flex items-center gap-3">
           {!session ? (
-            <Link href="/signup" className="rounded-full bg-primary px-4 py-1.5 text-xs font-medium text-primary-foreground">Get Started</Link>
+            <Link href="/signup" className="rounded-full bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow-sm">Get Started</Link>
           ) : (
             <>
               <Link href="/messages" className="relative flex h-8 w-8 items-center justify-center rounded-full hover:bg-secondary text-foreground">
@@ -216,7 +218,7 @@ export function Nav() {
               <Link href={isSeller ? "/seller/notifications" : "/buyer/notifications"} className="relative flex h-8 w-8 items-center justify-center rounded-full hover:bg-secondary text-foreground">
                 <Bell className="h-5 w-5" />
               </Link>
-              <Link href={isSeller ? "/seller/account" : "/buyer/account"} className="flex h-8 w-8 items-center justify-center rounded-full bg-secondary text-xs font-semibold">
+              <Link href={isSeller ? "/seller/account" : "/buyer/account"} className="flex h-8 w-8 items-center justify-center rounded-full bg-secondary text-xs font-bold">
                 {session.user.email?.charAt(0).toUpperCase()}
               </Link>
             </>
@@ -231,14 +233,14 @@ export function Nav() {
 
           <Link href="/marketplace" className={cn("relative flex flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors", pathname === '/marketplace' ? "text-primary" : "text-muted-foreground hover:text-foreground")}>
             <Search className="h-6 w-6" />
-            <span className="text-[10px] font-medium">Shop</span>
-            {pathname === '/marketplace' && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-primary" />}
+            <span className="text-[10px] font-bold">Shop</span>
+            {pathname === '/marketplace' && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-primary animate-in zoom-in" />}
           </Link>
 
           <Link href="/gigs" className={cn("relative flex flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors", pathname === '/gigs' ? "text-teal-500" : "text-muted-foreground hover:text-foreground")}>
             <Briefcase className="h-6 w-6" />
-            <span className="text-[10px] font-medium">Gigs</span>
-            {pathname === '/gigs' && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-teal-500" />}
+            <span className="text-[10px] font-bold">Gigs</span>
+            {pathname === '/gigs' && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-teal-500 animate-in zoom-in" />}
           </Link>
 
           {session ? (
@@ -249,82 +251,92 @@ export function Nav() {
                   <span className="absolute -top-1.5 -right-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-red-500 text-[8px] font-bold text-white border border-background">{unreadCount > 9 ? '9+' : unreadCount}</span>
                 )}
               </div>
-              <span className="text-[10px] font-medium">Inbox</span>
-              {pathname.includes('/messages') && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-primary" />}
+              <span className="text-[10px] font-bold">Inbox</span>
+              {pathname.includes('/messages') && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-primary animate-in zoom-in" />}
             </Link>
           ) : (
             <Link href="/login" className={cn("relative flex flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors", pathname === '/login' ? "text-primary" : "text-muted-foreground hover:text-foreground")}>
               <User className="h-6 w-6" />
-              <span className="text-[10px] font-medium">Log in</span>
-              {pathname === '/login' && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-primary" />}
+              <span className="text-[10px] font-bold">Log in</span>
+              {pathname === '/login' && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-primary animate-in zoom-in" />}
             </Link>
           )}
 
           <Link href="/buzz" className={cn("relative flex flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors", pathname === '/buzz' ? "text-orange-500" : "text-muted-foreground hover:text-foreground")}>
             <Flame className="h-6 w-6" />
-            <span className="text-[10px] font-medium">Buzz</span>
-            {pathname === '/buzz' && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-orange-500" />}
+            <span className="text-[10px] font-bold">Buzz</span>
+            {pathname === '/buzz' && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-orange-500 animate-in zoom-in" />}
           </Link>
 
           <button onClick={() => setMenuOpen(true)} className={cn("relative flex flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors", menuOpen ? "text-primary" : "text-muted-foreground hover:text-foreground")}>
             <MoreHorizontal className="h-6 w-6" />
-            <span className="text-[10px] font-medium">More</span>
-            {menuOpen && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-primary" />}
+            <span className="text-[10px] font-bold">More</span>
+            {menuOpen && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-primary animate-in zoom-in" />}
           </button>
         </nav>
       </div>
 
-      {/* MORE MENU */}
+      {/* FULLY FIXED MORE MENU */}
       {menuOpen && (
-        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 backdrop-blur-sm md:hidden" onClick={() => setMenuOpen(false)}>
+        <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 backdrop-blur-sm md:hidden" onClick={() => setMenuOpen(false)}>
           <div 
-            className="w-full max-w-md rounded-t-3xl bg-background border-t border-border p-6 pb-24 animate-slide-up-menu glass-card overflow-y-auto max-h-[85vh]"
+            className="w-full max-w-md h-[85vh] rounded-t-3xl bg-background border-t border-border flex flex-col animate-in slide-in-from-bottom-full duration-300 ease-out"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mx-auto mb-6 h-1.5 w-12 rounded-full bg-border" />
-            <div className="space-y-1">
+            {/* Fixed Header with Close Button */}
+            <div className="shrink-0 relative flex items-center justify-between p-6 border-b border-border/50 bg-background rounded-t-3xl z-10">
+              <div className="absolute top-3 left-1/2 -translate-x-1/2 h-1.5 w-12 rounded-full bg-border" />
+              <h2 className="font-black text-xl mt-2">Menu</h2>
+              <button onClick={() => setMenuOpen(false)} className="mt-2 p-2 rounded-full bg-secondary hover:bg-secondary/80 text-foreground transition-colors">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Scrollable Body */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-1 pb-safe">
               {session ? (
                 <>
-                  <div className="px-4 pb-2">
-                    <p className="text-sm font-semibold text-foreground truncate">{session.user.email}</p>
-                    <p className="text-xs text-muted-foreground capitalize">{isAdmin ? 'Admin' : isSeller ? 'Seller' : 'Buyer'}</p>
+                  <div className="px-2 pb-4 pt-2">
+                    <p className="text-sm font-bold text-foreground truncate">{session.user.email}</p>
+                    <p className="text-xs font-semibold text-primary capitalize">{isAdmin ? 'Administrator' : isSeller ? 'Seller Account' : 'Buyer Account'}</p>
                   </div>
 
                   {isAdmin && (
-                    <Link href="/admin" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 bg-primary/10 text-primary mb-2">
+                    <Link href="/admin" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 bg-primary/10 text-primary mb-2 border border-primary/20">
                       <div className="flex items-center gap-3"><Shield className="h-5 w-5" /><span className="font-bold">Admin Panel</span></div>
                       <ChevronRight className="h-4 w-4" />
                     </Link>
                   )}
 
-                  <Link href={isSeller ? "/seller/account" : "/buyer/account"} onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary">
+                  <Link href={isSeller ? "/seller/account" : "/buyer/account"} onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary transition-colors">
                     <div className="flex items-center gap-3"><User className="h-5 w-5 text-muted-foreground" /><span className="font-medium">My Profile</span></div>
                     <ChevronRight className="h-4 w-4 text-muted-foreground" />
                   </Link>
 
                   {isSeller && !sellerIsUnpaid && (
                     <>
-                      <Link href="/seller" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary">
-                        <div className="flex items-center gap-3"><LayoutDashboard className="h-5 w-5 text-muted-foreground" /><span className="font-medium">Dashboard</span></div>
+                      <div className="my-2 h-px bg-border mx-2" />
+                      <Link href="/seller" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary transition-colors">
+                        <div className="flex items-center gap-3"><LayoutDashboard className="h-5 w-5 text-muted-foreground" /><span className="font-medium">Seller Dashboard</span></div>
                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
                       </Link>
-                      <Link href="/seller/listings/new" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary">
+                      <Link href="/seller/listings/new" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary transition-colors">
                         <div className="flex items-center gap-3"><PlusCircle className="h-5 w-5 text-muted-foreground" /><span className="font-medium">Add New Listing</span></div>
                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
                       </Link>
-                      <Link href="/seller/analytics" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary">
-                        <div className="flex items-center gap-3"><BarChart className="h-5 w-5 text-muted-foreground" /><span className="font-medium">Analytics</span></div>
+                      <Link href="/seller/analytics" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary transition-colors">
+                        <div className="flex items-center gap-3"><BarChart className="h-5 w-5 text-muted-foreground" /><span className="font-medium">Store Analytics</span></div>
                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
                       </Link>
-                      <Link href="/seller/reviews" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary">
+                      <Link href="/seller/reviews" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary transition-colors">
                         <div className="flex items-center gap-3"><Star className="h-5 w-5 text-muted-foreground" /><span className="font-medium">My Reviews</span></div>
                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
                       </Link>
-                      <Link href="/seller/buzz" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary">
+                      <Link href="/seller/buzz" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary transition-colors">
                         <div className="flex items-center gap-3"><Flame className="h-5 w-5 text-orange-500" /><span className="font-medium">My Store Buzz</span></div>
                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
                       </Link>
-                      <Link href="/seller/settings" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary">
+                      <Link href="/seller/settings" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary transition-colors">
                         <div className="flex items-center gap-3"><Settings className="h-5 w-5 text-muted-foreground" /><span className="font-medium">Store Settings</span></div>
                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
                       </Link>
@@ -333,21 +345,22 @@ export function Nav() {
                   
                   {isBuyer && (
                     <>
-                      <Link href="/buyer/favorites" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary">
+                      <div className="my-2 h-px bg-border mx-2" />
+                      <Link href="/buyer/favorites" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary transition-colors">
                         <div className="flex items-center gap-3"><Heart className="h-5 w-5 text-muted-foreground" /><span className="font-medium">Saved Items</span></div>
                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
                       </Link>
-                      <Link href="/buyer/buzz" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary">
+                      <Link href="/buyer/buzz" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary transition-colors">
                         <div className="flex items-center gap-3"><Flame className="h-5 w-5 text-orange-500" /><span className="font-medium">My Buzz Posts</span></div>
                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
                       </Link>
                     </>
                   )}
 
-                  <div className="my-2 h-px bg-border" />
+                  <div className="my-2 h-px bg-border mx-2" />
 
                   {mounted && (
-                    <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} className="flex w-full items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary">
+                    <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} className="flex w-full items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary transition-colors">
                       <div className="flex items-center gap-3">
                         {theme === 'dark' ? <Sun className="h-5 w-5 text-muted-foreground" /> : <Moon className="h-5 w-5 text-muted-foreground" />}
                         <span className="font-medium">Theme: {theme === 'dark' ? 'Dark' : 'Light'}</span>
@@ -355,15 +368,15 @@ export function Nav() {
                     </button>
                   )}
 
-                  <button onClick={signOut} className="flex w-full items-center justify-between rounded-xl px-4 py-3 hover:bg-red-500/10 text-red-500">
-                    <div className="flex items-center gap-3"><LogOut className="h-5 w-5" /><span className="font-medium">Sign Out</span></div>
+                  <button onClick={signOut} className="flex w-full items-center justify-between rounded-xl px-4 py-3 hover:bg-red-500/10 text-red-500 transition-colors mt-2">
+                    <div className="flex items-center gap-3"><LogOut className="h-5 w-5" /><span className="font-bold">Sign Out</span></div>
                   </button>
                 </>
               ) : (
-                <>
-                  <Link href="/login" onClick={() => setMenuOpen(false)} className="flex w-full items-center justify-center rounded-xl border border-border py-3 font-medium hover:bg-secondary">Sign In</Link>
-                  <Link href="/signup" onClick={() => setMenuOpen(false)} className="mt-2 flex w-full items-center justify-center rounded-xl bg-primary py-3 font-medium text-primary-foreground">Create Account</Link>
-                </>
+                <div className="pt-4 space-y-3">
+                  <Link href="/login" onClick={() => setMenuOpen(false)} className="flex w-full items-center justify-center rounded-xl border border-border py-3.5 font-bold hover:bg-secondary">Sign In</Link>
+                  <Link href="/signup" onClick={() => setMenuOpen(false)} className="flex w-full items-center justify-center rounded-xl bg-primary py-3.5 font-bold text-primary-foreground">Create Account</Link>
+                </div>
               )}
             </div>
           </div>
