@@ -5,14 +5,15 @@ import { createBrowserSupabase } from '@/lib/supabase-browser';
 import { useRouter } from 'next/navigation';
 import { ListingCard, SkeletonGrid } from '@/features/marketplace/grid';
 import { 
-  Search, AlertCircle, Package, Shirt, Smartphone, Home, Wrench, Car, Tag, CheckCircle2, Store,
-  Soup, Flower2, Truck, HeartPulse, BookOpen, Laptop, ArrowRight, Sparkles, TrendingUp, X, SlidersHorizontal,
-  Zap, Loader2, Briefcase, Users, MessageCircle, ShoppingBag, ChevronRight, MapPin, Flame
+  Search, AlertCircle, Shirt, Smartphone, Home, Wrench, Car, Tag, CheckCircle2, Store,
+  Soup, Flower2, Truck, HeartPulse, BookOpen, Laptop, ArrowRight, Sparkles, TrendingUp, X,
+  Zap, Loader2, Briefcase, Users, MessageCircle, ShoppingBag, ChevronRight, MapPin, Settings, Bell
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 
+// --- App-like Category Icons ---
 const getCategoryStyle = (name: string = '') => {
   const normalized = name.toLowerCase();
   if (normalized.includes('fashion')) return { icon: Shirt, color: 'text-pink-500', bg: 'bg-pink-500/10' };
@@ -30,202 +31,351 @@ const getCategoryStyle = (name: string = '') => {
   return { icon: Tag, color: 'text-primary', bg: 'bg-primary/10' };
 };
 
+// --- Auto Scrolling App Carousel ---
 function AutoScrollRow({ items }: { items: any[] }) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  
   useEffect(() => {
     const interval = window.setInterval(() => {
       if (!scrollRef.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const { scrollLeft, scrollWidth, clientWidth } = scrollRef.current;
-      scrollRef.current.scrollTo({ left: scrollLeft + (scrollLeft + clientWidth >= scrollWidth - 24 ? -scrollLeft : 260), behavior: 'smooth' });
-    }, 5200);
+      // Smoothly auto-scroll to the next item, reset if at the end
+      scrollRef.current.scrollTo({ 
+        left: scrollLeft + (scrollLeft + clientWidth >= scrollWidth - 24 ? -scrollLeft : 260), 
+        behavior: 'smooth' 
+      });
+    }, 4500);
     return () => window.clearInterval(interval);
   }, []);
 
-  return <div ref={scrollRef} className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{items.map((item) => <div key={item.id} className="w-[170px] shrink-0 snap-start sm:w-[200px] lg:w-[220px]"><ListingCard listing={item} showFavorite /></div>)}</div>;
-}
-
-function SectionHeader({ eyebrow, title, href, icon: Icon = Sparkles }: { eyebrow?: string; title: string; href?: string; icon?: any }) {
-  return <div className="mb-5 flex items-end justify-between gap-4"><div>{eyebrow && <p className="mb-1 text-[10px] font-extrabold uppercase tracking-[0.2em] text-primary">{eyebrow}</p>}<h2 className="flex items-center gap-2 text-xl font-black tracking-tight sm:text-2xl"><Icon className="h-5 w-5 text-primary" />{title}</h2></div>{href && <Link href={href} className="group flex shrink-0 items-center gap-1 text-xs font-bold text-muted-foreground transition hover:text-primary">View all <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" /></Link>}</div>;
+  return (
+    <div ref={scrollRef} className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {items.map((item) => (
+        <div key={item.id} className="w-[160px] shrink-0 snap-start sm:w-[190px]">
+          <ListingCard listing={item} showFavorite />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export default function MarketplacePage() {
   const router = useRouter();
+  
+  // Data States
+  const [banners, setBanners] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
   const [hotDeals, setHotDeals] = useState<any[]>([]);
   const [newArrivals, setNewArrivals] = useState<any[]>([]);
   const [trendingListings, setTrendingListings] = useState<any[]>([]);
-  const [banners, setBanners] = useState<any[]>([]);
-  const [categories, setCategories] = useState<any[]>([]);
   const [verifiedSellers, setVerifiedSellers] = useState<any[]>([]);
   const [userProfile, setUserProfile] = useState<any>(null);
+  
+  // UI States
   const [loading, setLoading] = useState(true);
   const [showAllCategories, setShowAllCategories] = useState(false);
 
   useEffect(() => {
-    async function fetchGlobalData() {
+    async function fetchMarketplaceData() {
       const supabase = createBrowserSupabase();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { router.push('/login'); setLoading(false); return; }
       
-      const { data: profile } = await supabase.from('users').select('id, name, role, verification_level, seller_profiles(business_name, logo_url)').eq('id', user.id).single();
+      // 1. Get User
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { 
+        router.push('/login'); 
+        setLoading(false); 
+        return; 
+      }
+
+      // 2. Fetch Profile (Safe)
+      const { data: profile } = await supabase
+        .from('users')
+        .select('id, name, role, seller_profiles(business_name, logo_url)')
+        .eq('id', user.id)
+        .single();
       if (profile) setUserProfile(profile);
 
-      const results = await Promise.allSettled([
-        supabase.from('banners').select('*').eq('active', true).order('created_at', { ascending: false }),
-        supabase.from('categories').select('*').eq('active', true).order('sort_order'),
-        supabase.from('users').select('id, name, store_slug, seller_code, verification_level, seller_profiles(business_name, logo_url, based_city)').eq('verification_level', 'verified').in('role', ['seller', 'admin']).limit(8),
-        supabase.from('listings').select('*, users(name, verification_level, seller_profiles(business_name, logo_url))').eq('status', 'active').order('views', { ascending: false }).limit(8),
-        supabase.from('listings').select('*, users(name, verification_level, seller_profiles(business_name, logo_url))').eq('status', 'active').eq('price_negotiable', true).limit(8),
-        supabase.from('listings').select('*, users(name, verification_level, seller_profiles(business_name, logo_url))').eq('status', 'active').order('created_at', { ascending: false }).limit(8),
-      ]);
+      // 3. Fetch Everything Else INDEPENDENTLY so one failure doesn't break the page
+      try {
+        // A. Admin Banners
+        const { data: bData } = await supabase.from('banners').select('*').eq('active', true).order('created_at', { ascending: false });
+        if (bData) setBanners(bData);
 
-      if (results[0].status === 'fulfilled' && results[0].value.data) setBanners(results[0].value.data);
-      if (results[1].status === 'fulfilled' && results[1].value.data) setCategories(results[1].value.data);
-      if (results[2].status === 'fulfilled' && results[2].value.data) setVerifiedSellers(results[2].value.data);
-      if (results[3].status === 'fulfilled' && results[3].value.data) setTrendingListings(results[3].value.data);
-      if (results[4].status === 'fulfilled' && results[4].value.data) setHotDeals(results[4].value.data);
-      if (results[5].status === 'fulfilled' && results[5].value.data) setNewArrivals(results[5].value.data);
-      
-      setLoading(false);
+        // B. Categories
+        const { data: cData } = await supabase.from('categories').select('*').eq('active', true).order('sort_order');
+        if (cData) setCategories(cData);
+
+        // C. Hot Deals (Negotiable Items)
+        const { data: hData } = await supabase
+          .from('listings')
+          .select('*, users(name, verification_level, seller_profiles(business_name, logo_url))')
+          .eq('status', 'active')
+          .eq('price_negotiable', true)
+          .not('category', 'ilike', '%service%')
+          .not('category', 'ilike', '%gig%')
+          .limit(10);
+        if (hData) setHotDeals(hData);
+
+        // D. New Arrivals
+        const { data: nData } = await supabase
+          .from('listings')
+          .select('*, users(name, verification_level, seller_profiles(business_name, logo_url))')
+          .eq('status', 'active')
+          .not('category', 'ilike', '%service%')
+          .not('category', 'ilike', '%gig%')
+          .order('created_at', { ascending: false })
+          .limit(10);
+        if (nData) setNewArrivals(nData);
+
+        // E. Trending (Most Viewed)
+        const { data: tData } = await supabase
+          .from('listings')
+          .select('*, users(name, verification_level, seller_profiles(business_name, logo_url))')
+          .eq('status', 'active')
+          .not('category', 'ilike', '%service%')
+          .not('category', 'ilike', '%gig%')
+          .order('views', { ascending: false })
+          .limit(10);
+        if (tData) setTrendingListings(tData);
+
+        // F. Verified Sellers
+        const { data: vData } = await supabase
+          .from('users')
+          .select('id, name, store_slug, seller_code, verification_level, seller_profiles(business_name, logo_url, based_city)')
+          .eq('verification_level', 'verified')
+          .in('role', ['seller', 'admin'])
+          .limit(10);
+        if (vData) setVerifiedSellers(vData);
+
+      } catch (error) {
+        console.error("Marketplace Data Error:", error);
+      } finally {
+        setLoading(false);
+      }
     }
-    fetchGlobalData();
+    
+    fetchMarketplaceData();
   }, [router]);
 
-  const greetingName = userProfile?.role === 'seller' || userProfile?.role === 'admin' ? (userProfile?.seller_profiles?.business_name || userProfile?.name || 'Seller') : (userProfile?.name || 'Shopper');
-  const visibleCategories = useMemo(() => showAllCategories ? categories : categories.slice(0, 8), [categories, showAllCategories]);
-  const leadBanner = banners.length > 0 ? banners[0] : null;
+  const greetingName = userProfile?.role === 'seller' || userProfile?.role === 'admin' 
+    ? (userProfile?.seller_profiles?.business_name || userProfile?.name || 'Seller') 
+    : (userProfile?.name || 'Shopper');
 
-  if (loading && !userProfile) return <div className="flex min-h-screen items-center justify-center bg-background"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+  const visibleCategories = useMemo(() => showAllCategories ? categories : categories.slice(0, 8), [categories, showAllCategories]);
+
+  // --- SKELETON LOADER (App Style) ---
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background pb-32">
+        <div className="h-48 w-full bg-secondary/50 animate-pulse rounded-b-[2.5rem]" />
+        <div className="px-5 -mt-14">
+          <div className="h-14 w-full bg-card border border-border rounded-2xl animate-pulse shadow-xl" />
+        </div>
+        <div className="px-5 mt-8 space-y-10">
+          <div>
+             <div className="h-6 w-32 bg-secondary animate-pulse rounded mb-4" />
+             <div className="grid grid-cols-4 gap-3">
+                {[1,2,3,4].map(i => <div key={i} className="h-16 w-16 bg-secondary animate-pulse rounded-2xl mx-auto" />)}
+             </div>
+          </div>
+          <div>
+             <div className="h-6 w-40 bg-secondary animate-pulse rounded mb-4" />
+             <div className="flex gap-4 overflow-hidden">
+                {[1,2,3].map(i => <div key={i} className="w-[160px] h-[220px] bg-secondary animate-pulse rounded-2xl shrink-0" />)}
+             </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-background pb-32 text-foreground transition-colors duration-300 md:pb-12">
-      <div className="mx-auto max-w-[1480px] px-4 sm:px-6 lg:px-10">
+    <div className="min-h-screen bg-background pb-32 transition-colors duration-300">
+      
+      {/* 1. APP HEADER */}
+      <div className="relative bg-gradient-to-br from-primary via-primary/90 to-emerald-950 pt-12 pb-24 px-5 rounded-b-[2.5rem] shadow-sm overflow-hidden">
+        <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 mix-blend-overlay pointer-events-none" />
+        <div className="absolute top-[-50%] right-[-10%] w-64 h-64 bg-white/10 blur-[80px] rounded-full pointer-events-none" />
         
-        <section className="relative mt-4 overflow-hidden rounded-[2rem] bg-gradient-to-br from-primary via-primary/95 to-emerald-950 px-5 py-8 text-white shadow-2xl shadow-primary/20 sm:px-8 sm:py-12 lg:px-14 lg:py-16">
-          <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 mix-blend-overlay pointer-events-none" />
-          <div className="absolute -right-20 -top-28 h-80 w-80 rounded-full bg-white/10 blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-32 left-1/3 h-72 w-72 rounded-full bg-lime-300/20 blur-3xl pointer-events-none" />
-          
-          <div className="relative z-10 grid items-end gap-9 lg:grid-cols-[1fr_0.82fr]">
-            <div>
-              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white/90 backdrop-blur">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-lime-300" /> Nigeria&apos;s trusted marketplace
-              </div>
-              <h1 className="max-w-3xl text-4xl font-black leading-[0.95] tracking-[-0.06em] sm:text-6xl lg:text-7xl">
-                Hi {greetingName}, find your next <span className="font-serif italic font-medium text-lime-200">favourite.</span>
-              </h1>
-              <p className="mt-5 max-w-xl text-sm leading-relaxed text-white/80 sm:text-base">
-                Shop confidently from verified sellers, discover local gems, and connect directly when you&apos;re ready to make a deal.
-              </p>
-              <div className="mt-8 flex flex-wrap gap-2 text-[11px] font-bold text-white/90">
-                <span className="rounded-full bg-white/10 px-3 py-2 backdrop-blur border border-white/10">12k+ active shoppers</span>
-                <span className="rounded-full bg-white/10 px-3 py-2 backdrop-blur border border-white/10">Verified sellers</span>
-                <span className="rounded-full bg-white/10 px-3 py-2 backdrop-blur border border-white/10">WhatsApp ready</span>
-              </div>
-            </div>
-            
-            <div className="relative hidden lg:block">
-              <div className="absolute -left-8 bottom-5 z-10 flex items-center gap-3 rounded-2xl border border-white/20 bg-black/30 p-3 backdrop-blur-xl shadow-xl">
-                <div className="grid h-10 w-10 place-items-center rounded-xl bg-lime-300 text-emerald-950"><CheckCircle2 className="h-5 w-5" /></div>
-                <div><p className="text-[10px] font-bold text-white/60 uppercase tracking-wider">Marketplace standard</p><p className="text-sm font-bold">Verified & protected</p></div>
-              </div>
-              <div className="ml-auto max-w-[340px] rotate-2 overflow-hidden rounded-3xl border border-white/20 bg-white/10 p-2 shadow-2xl backdrop-blur transition-transform hover:rotate-0 duration-500">
-                <div className="relative aspect-[1.45] overflow-hidden rounded-2xl bg-emerald-950">
-                  {leadBanner?.image_url ? <Image src={leadBanner.image_url} alt={leadBanner.headline || 'Featured'} fill className="object-cover opacity-90" /> : <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_20%,rgba(255,255,255,.25),transparent_25%),linear-gradient(135deg,#0c3b2c,#18a86a)]" />}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                  <div className="absolute bottom-4 left-4 right-4">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-lime-200">Curated for you</p>
-                    <p className="mt-1 text-lg font-bold leading-tight">{leadBanner?.headline || 'Good products. Good people.'}</p>
+        <div className="relative z-10 flex items-center justify-between max-w-xl mx-auto">
+          <div>
+            <h1 className="text-2xl font-black text-white tracking-tight flex items-center gap-2">
+              Hi, {greetingName} <span className="text-2xl">👋</span>
+            </h1>
+            <p className="text-sm text-white/80 mt-1 font-medium">Discover amazing deals today.</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <Link href="/buyer/account" className="p-2.5 rounded-full bg-white/10 border border-white/20 text-white hover:bg-white/20 transition-all backdrop-blur-md">
+              <Settings className="h-5 w-5" />
+            </Link>
+            <Link href="/buyer/notifications" className="relative p-2.5 rounded-full bg-white/10 border border-white/20 text-white hover:bg-white/20 transition-all backdrop-blur-md">
+              <Bell className="h-5 w-5" />
+              <span className="absolute top-1.5 right-2 h-2 w-2 rounded-full bg-red-500 border-2 border-emerald-600"></span>
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* 2. FLOATING SEARCH BAR */}
+      <div className="relative z-20 px-5 -mt-14 mb-8 max-w-xl mx-auto">
+        <Link href="/search" className="flex items-center w-full h-14 rounded-2xl bg-card px-4 shadow-xl border border-border hover:border-primary/50 transition-all group">
+          <Search className="h-5 w-5 text-muted-foreground mr-3 group-hover:text-primary transition-colors" />
+          <span className="text-muted-foreground text-sm font-medium flex-1">Search products, stores...</span>
+          <div className="h-6 w-px bg-border mx-3" />
+          <span className="text-xs font-bold text-primary">Search</span>
+        </Link>
+      </div>
+
+      <div className="px-5 max-w-xl mx-auto space-y-10">
+        
+        {/* 3. ADMIN BANNERS */}
+        {banners.length > 0 ? (
+          <div className="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {banners.map((banner) => (
+              <Link 
+                key={banner.id} 
+                href={banner.cta_url || '/marketplace'} 
+                className="group relative flex h-[160px] w-[92%] sm:w-full shrink-0 snap-center overflow-hidden rounded-3xl bg-card border border-border shadow-sm"
+              >
+                {banner.image_url ? (
+                  <Image src={banner.image_url} alt={banner.headline} fill className="object-cover opacity-90 group-hover:scale-105 transition-transform duration-700" />
+                ) : (
+                  <div className="absolute inset-0 bg-gradient-to-r from-primary/20 to-emerald-900/40" />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/60 to-transparent z-10" />
+                <div className="relative z-20 flex flex-col justify-center p-6 w-[85%]">
+                  <h2 className="text-xl font-black text-white leading-tight drop-shadow-md">{banner.headline}</h2>
+                  {banner.subtext && <p className="mt-1 text-xs text-zinc-200 line-clamp-2">{banner.subtext}</p>}
+                  <div className="mt-3 flex items-center gap-1 text-primary text-[11px] font-bold bg-black/30 w-fit px-2 py-1 rounded-full backdrop-blur-sm">
+                    {banner.cta_text || 'Shop Now'} <ArrowRight className="h-3 w-3" />
                   </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <div className="relative z-20 mx-auto -mt-7 max-w-4xl">
-          <Link href="/search" className="group flex h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 shadow-xl shadow-black/5 transition hover:-translate-y-0.5 hover:border-primary/40 sm:h-16 sm:px-6">
-            <Search className="h-5 w-5 text-primary" />
-            <span className="flex-1 text-sm font-medium text-muted-foreground">Search products, stores, or categories...</span>
-            <span className="hidden rounded-lg bg-secondary px-3 py-1.5 text-[10px] font-bold text-muted-foreground sm:block">⌘ K</span>
-            <ArrowRight className="h-4 w-4 text-muted-foreground transition group-hover:translate-x-1 group-hover:text-primary" />
-          </Link>
-        </div>
-
-        <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[['12k+', 'active shoppers', Users], ['342+', 'verified sellers', CheckCircle2], ['4.9/5', 'average trust score', HeartPulse], ['24/7', 'direct messaging', MessageCircle]].map(([value, label, Icon]: any) => (
-            <div key={label} className="rounded-2xl border border-border bg-card/60 p-4 transition hover:bg-card shadow-sm"><Icon className="mb-3 h-4 w-4 text-primary" /><p className="text-xl font-black tracking-tight">{value}</p><p className="mt-1 text-[11px] font-medium text-muted-foreground">{label}</p></div>
-          ))}
-        </div>
-
-        <section className="mt-14">
-          <SectionHeader eyebrow="Explore" title="Shop by category" icon={ShoppingBag} />
-          <div className="grid grid-cols-4 gap-3 sm:grid-cols-5 md:grid-cols-8">
-            {visibleCategories.map((cat) => { 
-              const { icon: Icon, color, bg } = getCategoryStyle(cat.name); 
-              return (
-                <Link key={cat.id} href={`/search?category=${cat.name}`} className="group rounded-2xl border border-transparent p-2 text-center transition hover:-translate-y-1 hover:border-border hover:bg-card">
-                  <div className={cn('mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-card shadow-sm transition group-hover:scale-105 group-hover:shadow-md', bg)}><Icon className={cn('h-6 w-6', color)} /></div>
-                  <span className="mt-2 block truncate text-[10px] font-bold text-muted-foreground transition group-hover:text-foreground">{cat.name}</span>
-                </Link>
-              ); 
-            })}
-          </div>
-          {categories.length > 8 && <button onClick={() => setShowAllCategories((value) => !value)} className="mx-auto mt-6 flex items-center gap-1 text-xs font-bold text-primary hover:underline">{showAllCategories ? 'Show less' : 'View all categories'}<ChevronRight className={cn('h-3.5 w-3.5 transition-transform', showAllCategories && 'rotate-90')} /></button>}
-        </section>
-
-        {banners.length > 1 && (
-          <section className="mt-12 grid gap-4 md:grid-cols-2">
-            {banners.slice(1, 3).map((banner) => (
-              <Link key={banner.id} href={banner.cta_url || '/marketplace'} className="group relative min-h-[150px] overflow-hidden rounded-3xl border border-border bg-card p-6 shadow-sm">
-                <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/40 to-transparent z-10" />
-                {banner.image_url && <Image src={banner.image_url} alt={banner.headline || 'Offer'} fill className="object-cover transition duration-700 group-hover:scale-105" />}
-                <div className="relative z-20 max-w-sm text-white">
-                  <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-lime-300">PrimeMart pick</p>
-                  <h3 className="text-xl font-black leading-tight">{banner.headline}</h3>
-                  {banner.subtext && <p className="mt-2 line-clamp-2 text-xs text-white/80">{banner.subtext}</p>}
                 </div>
               </Link>
             ))}
-          </section>
+          </div>
+        ) : (
+          // Fallback if Admin hasn't added banners yet
+          <div className="h-[160px] rounded-3xl bg-gradient-to-r from-primary/10 to-secondary flex flex-col items-center justify-center text-muted-foreground border border-border">
+            <Sparkles className="h-8 w-8 mb-2 text-primary/40" />
+            <p className="text-sm font-bold text-foreground">Welcome to PrimeMart</p>
+            <p className="text-xs">Discover our latest products below.</p>
+          </div>
         )}
 
-        <section className="mt-14"><SectionHeader eyebrow="Move fast" title="Hot deals worth opening" href="/search?sort=price_asc" icon={Zap} />{hotDeals.length ? <AutoScrollRow items={hotDeals} /> : <SkeletonGrid count={4} />}</section>
-        <section className="mt-14"><SectionHeader eyebrow="Just arrived" title="New on PrimeMart" href="/search?sort=newest" icon={Sparkles} />{newArrivals.length ? <AutoScrollRow items={newArrivals} /> : <SkeletonGrid count={4} />}</section>
-
-        <section className="mt-14 rounded-[2rem] border border-border bg-secondary/30 p-5 sm:p-8">
-          <div className="mb-6 flex items-end justify-between gap-4">
-            <div><p className="mb-1 text-[10px] font-bold uppercase tracking-[0.2em] text-primary">The community pulse</p><h2 className="flex items-center gap-2 text-xl font-black sm:text-2xl"><TrendingUp className="h-5 w-5 text-primary" />Trending right now</h2></div>
-            <Link href="/buzz" className="flex items-center gap-1 text-xs font-bold text-muted-foreground hover:text-primary transition-colors">Open Buzz <ArrowRight className="h-3.5 w-3.5" /></Link>
-          </div>
-          {trendingListings.length ? <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">{trendingListings.slice(0, 4).map((listing) => <ListingCard key={listing.id} listing={listing} showFavorite />)}</div> : <SkeletonGrid count={4} />}
-        </section>
-
-        {verifiedSellers.length > 0 && (
-          <section className="mt-14">
-            <SectionHeader eyebrow="Meet the network" title="Verified sellers near you" href="/verified-sellers" icon={Store} />
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {verifiedSellers.slice(0, 4).map((seller) => { 
-                const name = seller.seller_profiles?.business_name || seller.name || 'Verified Store'; 
-                const slug = seller.store_slug || seller.seller_code || seller.id; 
+        {/* 4. CATEGORIES */}
+        {categories.length > 0 && (
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-foreground tracking-tight flex items-center gap-2">
+                <ShoppingBag className="h-5 w-5 text-primary" /> Categories
+              </h2>
+            </div>
+            <div className="grid grid-cols-4 gap-y-6 gap-x-3">
+              {visibleCategories.map((cat) => {
+                const { icon: Icon, color, bg } = getCategoryStyle(cat.name);
                 return (
-                  <Link key={seller.id} href={`/store/${slug}`} className="group flex items-center gap-3 rounded-2xl border border-border bg-card p-3 transition hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg shadow-sm">
-                    <div className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-secondary">{seller.seller_profiles?.logo_url ? <Image src={seller.seller_profiles.logo_url} alt={name} fill className="object-cover" /> : <Store className="h-5 w-5 text-muted-foreground" />}</div>
-                    <div className="min-w-0 flex-1"><div className="flex items-center gap-1"><p className="truncate text-sm font-bold group-hover:text-primary transition-colors">{name}</p><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" /></div><p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground"><MapPin className="h-3 w-3" />{seller.seller_profiles?.based_city || 'Nigeria'} <span className="text-border mx-1">•</span> Trusted</p></div>
-                    <ChevronRight className="h-4 w-4 text-muted-foreground transition group-hover:translate-x-1 group-hover:text-primary" />
+                  <Link key={cat.id} href={`/search?category=${cat.name}`} className="group flex flex-col items-center gap-2">
+                    <div className={cn("flex h-16 w-16 items-center justify-center rounded-[1.2rem] transition-all bg-card border border-border group-hover:border-primary/40 shadow-sm group-hover:shadow-md", bg)}>
+                      <Icon className={cn("h-7 w-7", color)} strokeWidth={2} />
+                    </div>
+                    <span className="text-[11px] font-bold text-center truncate w-full px-1 text-foreground group-hover:text-primary transition-colors">{cat.name}</span>
                   </Link>
-                ); 
+                );
               })}
             </div>
-          </section>
+            {categories.length > 8 && (
+              <button onClick={() => setShowAllCategories(!showAllCategories)} className="mt-5 mx-auto flex items-center gap-1 text-xs font-bold text-primary hover:underline">
+                {showAllCategories ? 'Show less' : 'View all categories'} <ChevronRight className={cn("h-3.5 w-3.5 transition-transform", showAllCategories && "rotate-90")} />
+              </button>
+            )}
+          </div>
         )}
 
-        <section className="relative mt-16 overflow-hidden rounded-[2rem] border border-primary/20 bg-primary/10 px-6 py-10 sm:px-10">
-          <div className="absolute -right-20 -top-24 h-64 w-64 rounded-full bg-primary/20 blur-3xl pointer-events-none" />
-          <div className="relative flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
-            <div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">Sell smarter</p><h2 className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">Put your best products in front of serious buyers.</h2><p className="mt-2 max-w-xl text-sm text-muted-foreground">Create a storefront, talk directly to customers, and grow with tools made for Nigerian sellers.</p></div>
-            <Link href="/seller/listings/new" className="group flex shrink-0 items-center gap-2 rounded-full bg-primary px-6 py-3.5 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/20 transition hover:scale-[1.03]">Add a listing <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" /></Link>
+        {/* 5. HOT DEALS CAROUSEL */}
+        {hotDeals.length > 0 && (
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-foreground flex items-center gap-2 tracking-tight">
+                <Zap className="h-5 w-5 text-red-500" /> Hot Deals
+              </h2>
+              <Link href="/search?sort=deals" className="text-xs font-bold text-primary hover:underline">See all</Link>
+            </div>
+            <AutoScrollRow items={hotDeals} />
           </div>
-        </section>
+        )}
+
+        {/* 6. NEW ARRIVALS CAROUSEL */}
+        {newArrivals.length > 0 && (
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-foreground flex items-center gap-2 tracking-tight">
+                <Sparkles className="h-5 w-5 text-amber-500" /> New Arrivals
+              </h2>
+              <Link href="/search?sort=newest" className="text-xs font-bold text-primary hover:underline">See all</Link>
+            </div>
+            <AutoScrollRow items={newArrivals} />
+          </div>
+        )}
+
+        {/* 7. TRENDING NOW */}
+        {trendingListings.length > 0 && (
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-foreground flex items-center gap-2 tracking-tight">
+                <TrendingUp className="h-5 w-5 text-orange-500" /> Trending Now
+              </h2>
+              <Link href="/search?sort=trending" className="text-xs font-bold text-primary hover:underline">See all</Link>
+            </div>
+            <AutoScrollRow items={trendingListings} />
+          </div>
+        )}
+
+        {/* 8. VERIFIED SELLERS */}
+        {verifiedSellers.length > 0 && (
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-foreground flex items-center gap-2 tracking-tight">
+                <CheckCircle2 className="h-5 w-5 text-primary" /> Verified Sellers
+              </h2>
+            </div>
+            <div className="flex gap-4 overflow-x-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {verifiedSellers.map((seller) => {
+                const storeName = seller.seller_profiles?.business_name || seller.name || 'Verified Store';
+                const storeLogo = seller.seller_profiles?.logo_url;
+                const storeSlug = seller.store_slug || seller.seller_code || seller.id;
+                return (
+                  <Link key={seller.id} href={`/store/${storeSlug}`} className="w-[120px] shrink-0 flex flex-col items-center justify-center rounded-2xl bg-card border border-border p-4 text-center hover:border-primary/40 hover:shadow-md transition-all shadow-sm">
+                    <div className="relative mb-3 h-14 w-14 overflow-hidden rounded-full bg-secondary flex items-center justify-center border-2 border-primary/20 p-0.5">
+                      <div className="relative w-full h-full rounded-full overflow-hidden">
+                        {storeLogo ? <Image src={storeLogo} alt={storeName} fill className="object-cover" /> : <Store className="h-6 w-6 text-muted-foreground m-auto" />}
+                      </div>
+                    </div>
+                    <h3 className="font-bold text-foreground text-[11px] truncate w-full">{storeName}</h3>
+                    <p className="text-[9px] font-bold text-muted-foreground mt-1 uppercase tracking-wider truncate w-full flex items-center justify-center gap-1">
+                      <MapPin className="h-2.5 w-2.5" /> {seller.seller_profiles?.based_city || 'Nigeria'}
+                    </p>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* 9. CALL TO ACTION (Become a Seller) */}
+        <div className="relative overflow-hidden rounded-[2rem] border border-primary/20 bg-primary/10 p-6 sm:p-8 mt-4">
+          <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-primary/20 blur-2xl pointer-events-none" />
+          <div className="relative flex flex-col items-start gap-4">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">Sell smarter</p>
+              <h2 className="mt-1 text-xl font-black tracking-tight text-foreground">Put your best products in front of serious buyers.</h2>
+              <p className="mt-2 text-xs text-muted-foreground">Create a storefront, talk directly to customers, and grow with tools made for Nigerian sellers.</p>
+            </div>
+            <Link href="/seller/paywall" className="flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-xs font-bold text-primary-foreground shadow-lg shadow-primary/20 transition hover:scale-[1.03]">
+              Start Selling <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </div>
+
       </div>
     </div>
   );
