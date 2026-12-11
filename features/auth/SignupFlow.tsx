@@ -74,6 +74,7 @@ export function SignupFlow() {
         router.push(`/signup/check-email?email=${encodeURIComponent(result.email!)}`);
       } else if ('redirectTo' in result && result.redirectTo) {
         setSuccessRedirect(result.redirectTo);
+        // Hard refresh so session cookies are picked up immediately
         setTimeout(() => { window.location.href = result.redirectTo; }, 1000);
       }
     });

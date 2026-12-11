@@ -34,6 +34,12 @@ export interface User {
   deleted_at: string | null;
   created_at: string;
   updated_at: string;
+  
+  // NEW FIELDS FOR FREELANCER MODE
+  account_mode?: 'store' | 'freelancer';
+  mode_switch_status?: 'none' | 'pending' | 'approved';
+  mode_switch_reason?: string | null;
+  store_slug?: string | null;
 }
 
 export interface SellerProfile {
@@ -63,6 +69,13 @@ export interface SellerProfile {
   profile_completeness: number;
   created_at: string;
   updated_at: string;
+
+  // NEW FIELDS FOR FREELANCER / STORE THEMES
+  logo_url?: string | null;
+  theme_color?: string;
+  categories?: string[];
+  hourly_rate?: number | null;
+  skills?: string[];
 }
 
 export interface Category {
@@ -79,29 +92,36 @@ export interface Listing {
   id: string;
   seller_id: string;
   title: string;
-  title_normalized: string;
-  tags: string[];
+  title_normalized?: string;
+  tags?: string[];
   description: string | null;
   price: number;
   currency: string;
   price_negotiable: boolean;
-  category_id: string | null;
+  
+  // Adjusted to match the actual DB schema (text, not uuid)
+  category?: string; 
+  category_id?: string | null; 
+  
   location: string | null;
   images: string[];
-  image_moderation_status: 'pending' | 'approved' | 'flagged' | 'rejected';
+  image_moderation_status?: 'pending' | 'approved' | 'flagged' | 'rejected';
   status: ListingStatus;
   featured_until: string | null;
-  last_confirmed_at: string;
-  view_count: number;
-  click_count: number;
-  created_at: string;
-  updated_at: string;
-  deleted_at: string | null;
+  last_confirmed_at?: string;
   
-  // Changed these to 'any' to allow our custom joined types
+  // DB uses views, your type used view_count. We support both.
+  view_count?: number; 
+  views?: number;
+  click_count?: number;
+  
+  created_at: string;
+  updated_at?: string;
+  deleted_at?: string | null;
+  
   seller?: any; 
   seller_profile?: SellerProfile;
-  category?: any; // <-- Changed this line
+  category_details?: any; 
 }
 
 export interface ListingCard {
@@ -121,12 +141,18 @@ export interface Payment {
   reference: string;
   amount: number;
   currency: string;
-  screenshot_url: string;
-  claimed_ref: string | null;
-  payment_type: PaymentType;
+  
+  // DB uses proof_url, your type used screenshot_url. We support both.
+  screenshot_url?: string; 
+  proof_url?: string;
+  application_data?: any;
+  
+  claimed_ref?: string | null;
+  payment_type?: PaymentType;
   status: PaymentStatus;
-  reject_reason: string | null;
-  submitted_at: string;
+  reject_reason?: string | null;
+  submitted_at?: string;
+  created_at?: string;
   approved_at: string | null;
   expires_at: string | null;
   reviewed_by: string | null;
@@ -177,21 +203,21 @@ export interface Notification {
 
 export interface Banner {
   id: string;
-  type: 'announcement' | 'ad' | 'promo' | 'seasonal';
+  type?: 'announcement' | 'ad' | 'promo' | 'seasonal' | 'main';
   image_url: string;
   headline: string;
   subtext: string | null;
   cta_text: string | null;
   cta_url: string | null;
-  target_audience: string;
-  priority: number;
-  dismissible: boolean;
-  starts_at: string;
-  ends_at: string | null;
+  target_audience?: string;
+  priority?: number;
+  dismissible?: boolean;
+  starts_at?: string;
+  ends_at?: string | null;
   active: boolean;
-  impressions: number;
-  clicks: number;
-  created_by: string | null;
+  impressions?: number;
+  clicks?: number;
+  created_by?: string | null;
   created_at: string;
 }
 
@@ -204,5 +230,17 @@ export interface AuditLogEntry {
   old_value: string | null;
   new_value: string | null;
   reason: string | null;
+  created_at: string;
+}
+
+// NEW: Portfolio Item for Freelancers
+export interface PortfolioItem {
+  id: string;
+  user_id: string;
+  title: string;
+  description: string | null;
+  image_url: string | null;
+  project_url: string | null;
+  tags: string[];
   created_at: string;
 }

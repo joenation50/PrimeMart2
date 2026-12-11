@@ -9,7 +9,7 @@ import {
   Bell, User, LogOut, LayoutDashboard, Heart, Shield, 
   Sun, Moon, Search, MoreHorizontal, 
   ChevronRight, PlusCircle, BarChart, Settings, Star, 
-  Mail, MessageCircle, Facebook, MessageSquare, Flame, Briefcase, X
+  Mail, MessageCircle, Facebook, MessageSquare, Flame, Briefcase, X, FolderGit2
 } from 'lucide-react';
 import { createBrowserSupabase } from '@/lib/supabase-browser';
 import { cn } from '@/lib/utils';
@@ -28,7 +28,6 @@ export function Nav() {
   const [loading, setLoading] = useState(true);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  // Handle initial mount & auth
   useEffect(() => {
     setMounted(true);
     const supabase = createBrowserSupabase();
@@ -38,7 +37,7 @@ export function Nav() {
       setSession(session);
       
       if (session) {
-        const { data } = await supabase.from('users').select('role, seller_status').eq('id', session.user.id).single();
+        const { data } = await supabase.from('users').select('role, seller_status, account_mode, store_slug').eq('id', session.user.id).single();
         setProfile(data);
       }
       setLoading(false);
@@ -49,7 +48,7 @@ export function Nav() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
       setSession(session);
       if (session) {
-        const { data } = await supabase.from('users').select('role, seller_status').eq('id', session.user.id).single();
+        const { data } = await supabase.from('users').select('role, seller_status, account_mode, store_slug').eq('id', session.user.id).single();
         setProfile(data);
       } else {
         setProfile(null);
@@ -59,7 +58,6 @@ export function Nav() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // Prevent background scrolling when "More" menu is open
   useEffect(() => {
     if (!menuOpen) return;
     const previousOverflow = document.body.style.overflow;
@@ -67,12 +65,8 @@ export function Nav() {
     return () => { document.body.style.overflow = previousOverflow; };
   }, [menuOpen]);
 
-  // Close menu automatically on page navigation
-  useEffect(() => {
-    setMenuOpen(false);
-  }, [pathname]);
+  useEffect(() => { setMenuOpen(false); }, [pathname]);
 
-  // HEARTBEAT TRACKER (Updates last_active_at)
   useEffect(() => {
     if (!session?.user?.id) return;
     const updateActivity = async () => {
@@ -84,7 +78,6 @@ export function Nav() {
     return () => clearInterval(interval);
   }, [session]);
 
-  // UNREAD MESSAGE BADGE TRACKER
   useEffect(() => {
     if (!session?.user?.id) { setUnreadCount(0); return; }
     const supabase = createBrowserSupabase();
@@ -114,9 +107,12 @@ export function Nav() {
   const isAdmin = profile?.role === 'admin';
   const isSeller = profile?.role === 'seller' || isAdmin;
   const isBuyer = profile?.role === 'buyer';
+  const isFreelancer = profile?.account_mode === 'freelancer';
   const sellerIsUnpaid = isSeller && (profile?.seller_status === 'unpaid' || profile?.seller_status === 'pending');
 
   if (loading) return null;
+
+  const portfolioHref = `/pro/${profile?.store_slug || ''}`;
 
   return (
     <>
@@ -130,7 +126,14 @@ export function Nav() {
             </Link>
             
             <nav className="flex items-center gap-6">
-              <Link href="/marketplace" className={cn('text-sm font-medium transition-colors', pathname === '/marketplace' ? 'text-primary' : 'text-muted-foreground hover:text-foreground')}>Shop</Link>
+              {/* DYNAMIC: SHOP OR PORTFOLIO */}
+              {isFreelancer ? (
+                <Link href={portfolioHref} className={cn('flex items-center gap-1.5 text-sm font-medium transition-colors', pathname.startsWith('/pro') ? 'text-purple-500' : 'text-muted-foreground hover:text-purple-500')}>
+                  <FolderGit2 className="h-4 w-4" /> My Portfolio
+                </Link>
+              ) : (
+                <Link href="/marketplace" className={cn('text-sm font-medium transition-colors', pathname === '/marketplace' ? 'text-primary' : 'text-muted-foreground hover:text-foreground')}>Shop</Link>
+              )}
               
               <Link href="/gigs" className={cn('flex items-center gap-1.5 text-sm font-medium transition-colors', pathname === '/gigs' ? 'text-teal-500' : 'text-muted-foreground hover:text-teal-500')}>
                 <Briefcase className="h-4 w-4" /> Gigs
@@ -149,10 +152,10 @@ export function Nav() {
               {isSeller && !sellerIsUnpaid && (
                 <>
                   <Link href="/seller" className={cn('flex items-center gap-1.5 text-sm font-medium transition-colors', pathname === '/seller' ? 'text-primary' : 'text-muted-foreground hover:text-foreground')}>
-                    <LayoutDashboard className="h-4 w-4" /> Dashboard
+                    <LayoutDashboard className="h-4 w-4" /> {isFreelancer ? 'Freelancer Hub' : 'Dashboard'}
                   </Link>
-                  <Link href="/seller/listings/new" className={cn('flex items-center gap-1.5 text-sm font-medium transition-colors text-muted-foreground hover:text-primary')}>
-                    <PlusCircle className="h-4 w-4" /> Add Listing
+                  <Link href={isFreelancer ? "/seller/listings/new" : "/seller/listings/new"} className={cn('flex items-center gap-1.5 text-sm font-medium transition-colors text-muted-foreground hover:text-primary')}>
+                    <PlusCircle className="h-4 w-4" /> {isFreelancer ? 'Add Gig' : 'Add Listing'}
                   </Link>
                 </>
               )}
@@ -231,11 +234,20 @@ export function Nav() {
         <nav aria-label="Primary navigation" className="pointer-events-auto relative mx-auto flex min-h-[4.25rem] max-w-md items-center justify-between overflow-hidden rounded-[1.6rem] border border-border/70 bg-background/85 px-2 py-2 shadow-[0_-12px_40px_-18px_rgba(0,0,0,.55),0_10px_35px_-18px_rgba(0,0,0,.35)] backdrop-blur-2xl">
           <div className="absolute inset-0 -z-10 bg-gradient-to-r from-primary/10 via-transparent to-primary/10" />
 
-          <Link href="/marketplace" className={cn("relative flex flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors", pathname === '/marketplace' ? "text-primary" : "text-muted-foreground hover:text-foreground")}>
-            <Search className="h-6 w-6" />
-            <span className="text-[10px] font-bold">Shop</span>
-            {pathname === '/marketplace' && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-primary animate-in zoom-in" />}
-          </Link>
+          {/* DYNAMIC: SHOP OR PORTFOLIO */}
+          {isFreelancer ? (
+            <Link href={portfolioHref} className={cn("relative flex flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors", pathname.startsWith('/pro') ? "text-purple-500" : "text-muted-foreground hover:text-foreground")}>
+              <FolderGit2 className="h-6 w-6" />
+              <span className="text-[10px] font-bold">Portfolio</span>
+              {pathname.startsWith('/pro') && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-purple-500 animate-in zoom-in" />}
+            </Link>
+          ) : (
+            <Link href="/marketplace" className={cn("relative flex flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors", pathname === '/marketplace' ? "text-primary" : "text-muted-foreground hover:text-foreground")}>
+              <Search className="h-6 w-6" />
+              <span className="text-[10px] font-bold">Shop</span>
+              {pathname === '/marketplace' && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-primary animate-in zoom-in" />}
+            </Link>
+          )}
 
           <Link href="/gigs" className={cn("relative flex flex-1 flex-col items-center justify-center gap-1 py-1 transition-colors", pathname === '/gigs' ? "text-teal-500" : "text-muted-foreground hover:text-foreground")}>
             <Briefcase className="h-6 w-6" />
@@ -276,29 +288,24 @@ export function Nav() {
         </nav>
       </div>
 
-      {/* FULLY FIXED MORE MENU */}
+      {/* MORE MENU */}
       {menuOpen && (
         <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 backdrop-blur-sm md:hidden" onClick={() => setMenuOpen(false)}>
-          <div 
-            className="w-full max-w-md h-[85vh] rounded-t-3xl bg-background border-t border-border flex flex-col animate-in slide-in-from-bottom-full duration-300 ease-out"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Fixed Header with Close Button */}
+          <div className="w-full max-w-md h-[85vh] rounded-t-3xl bg-background border-t border-border flex flex-col animate-in slide-in-from-bottom-full duration-300 ease-out" onClick={(e) => e.stopPropagation()}>
             <div className="shrink-0 relative flex items-center justify-between p-6 border-b border-border/50 bg-background rounded-t-3xl z-10">
               <div className="absolute top-3 left-1/2 -translate-x-1/2 h-1.5 w-12 rounded-full bg-border" />
-              <h2 className="font-black text-xl mt-2">Menu</h2>
+              <h2 className="font-black text-xl mt-2">{isFreelancer ? 'Freelancer Menu' : 'Menu'}</h2>
               <button onClick={() => setMenuOpen(false)} className="mt-2 p-2 rounded-full bg-secondary hover:bg-secondary/80 text-foreground transition-colors">
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            {/* Scrollable Body */}
             <div className="flex-1 overflow-y-auto p-4 space-y-1 pb-safe">
               {session ? (
                 <>
                   <div className="px-2 pb-4 pt-2">
                     <p className="text-sm font-bold text-foreground truncate">{session.user.email}</p>
-                    <p className="text-xs font-semibold text-primary capitalize">{isAdmin ? 'Administrator' : isSeller ? 'Seller Account' : 'Buyer Account'}</p>
+                    <p className="text-xs font-semibold text-primary capitalize">{isAdmin ? 'Administrator' : isFreelancer ? 'Freelancer Account' : isSeller ? 'Store Account' : 'Buyer Account'}</p>
                   </div>
 
                   {isAdmin && (
@@ -313,7 +320,29 @@ export function Nav() {
                     <ChevronRight className="h-4 w-4 text-muted-foreground" />
                   </Link>
 
-                  {isSeller && !sellerIsUnpaid && (
+                  {isSeller && !sellerIsUnpaid && isFreelancer && (
+                    <>
+                      <div className="my-2 h-px bg-border mx-2" />
+                      <Link href="/seller" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary transition-colors">
+                        <div className="flex items-center gap-3"><LayoutDashboard className="h-5 w-5 text-muted-foreground" /><span className="font-medium">Freelancer Hub</span></div>
+                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                      </Link>
+                      <Link href="/seller/listings/new" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary transition-colors">
+                        <div className="flex items-center gap-3"><PlusCircle className="h-5 w-5 text-muted-foreground" /><span className="font-medium">Create New Gig</span></div>
+                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                      </Link>
+                      <Link href={portfolioHref} onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary transition-colors">
+                        <div className="flex items-center gap-3"><FolderGit2 className="h-5 w-5 text-purple-500" /><span className="font-medium">My Public Portfolio</span></div>
+                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                      </Link>
+                      <Link href="/seller/settings" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary transition-colors">
+                        <div className="flex items-center gap-3"><Settings className="h-5 w-5 text-muted-foreground" /><span className="font-medium">Freelancer Settings</span></div>
+                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                      </Link>
+                    </>
+                  )}
+
+                  {isSeller && !sellerIsUnpaid && !isFreelancer && (
                     <>
                       <div className="my-2 h-px bg-border mx-2" />
                       <Link href="/seller" onClick={() => setMenuOpen(false)} className="flex items-center justify-between rounded-xl px-4 py-3 hover:bg-secondary transition-colors">

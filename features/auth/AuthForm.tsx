@@ -38,9 +38,10 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
         return;
       }
       
+      // Fetch profile to determine routing
       const { data: profile } = await supabase
         .from('users')
-        .select('role, seller_status')
+        .select('role, seller_status, account_mode')
         .eq('id', data.user.id)
         .single();
       
@@ -50,13 +51,14 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
         if (profile.seller_status === 'unpaid' || profile.seller_status === 'pending') {
           window.location.href = '/seller/paywall';
         } else {
-          window.location.href = '/seller';
+          window.location.href = '/seller'; // Dashboard handles Store vs Freelancer internally
         }
       } else {
         window.location.href = '/marketplace';
       }
 
     } else {
+      // SIGNUP
       const { data, error } = await supabase.auth.signUp({ 
         email, 
         password,
@@ -79,10 +81,10 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
           name: email.split('@')[0],
           email: email,
           role: isSelling ? 'seller' : 'buyer',
+          account_mode: 'store', // Default mode so it doesn't break logic
           seller_status: isSelling ? 'unpaid' : null,
           seller_code: `USR-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
           country: 'NG',
-          country_locked: false,
           timezone: 'Africa/Lagos',
           auth_method: 'email',
           account_status: 'active',
@@ -112,7 +114,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
       <div className="flex h-[400px] w-full flex-col items-center justify-center space-y-4 animate-in fade-in zoom-in duration-300">
         <CheckCircle2 className="h-16 w-16 text-green-500" />
         <h2 className="text-2xl font-bold text-foreground">Account Created!</h2>
-        <p className="text-sm text-muted-foreground">Redirecting to email verification...</p>
+        <p className="text-sm text-muted-foreground">Redirecting...</p>
         <Loader2 className="h-6 w-6 animate-spin text-primary mt-4" />
       </div>
     );

@@ -13,8 +13,13 @@ export const metadata = {
 
 export default async function SignupPage() {
   const session = await getSession();
-  // CHANGED: If already logged in, send to marketplace
-  if (session) redirect('/marketplace');
+  
+  // DYNAMIC REDIRECT: If already logged in, send them to the right hub
+  if (session) {
+    if (session.profile.role === 'admin') redirect('/admin');
+    if (session.profile.role === 'seller') redirect('/seller');
+    redirect('/marketplace');
+  }
 
   return (
     <div className="flex min-h-[90vh] flex-col items-center justify-center px-4 py-12 relative overflow-hidden">
@@ -27,7 +32,6 @@ export default async function SignupPage() {
         </Suspense>
       </div>
 
-      {/* The Glowing Sign In Button */}
       <div className="mt-8 z-10">
         <Link 
           href="/login" 

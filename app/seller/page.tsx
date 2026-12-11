@@ -21,7 +21,6 @@ export default function SellerDashboardPage() {
       
       if (!profileData) { window.location.href = '/login'; return; }
 
-      // --- BAN CHECK ---
       if (profileData.account_status === 'banned') {
         await supabase.auth.signOut();
         window.location.href = '/banned';

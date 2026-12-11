@@ -1,14 +1,14 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { createBrowserSupabase } from '@/lib/supabase-browser';
 import { Loader2, ArrowLeft, Check, Sparkles, ChevronRight, Crown } from 'lucide-react';
 import { VendorApplicationForm } from '@/features/payments/VendorApplicationForm';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
-const PLANS = [
+const STORE_PLANS = [
   {
     id: 'starter',
     name: 'Starter Plan (Promo)',
@@ -38,12 +38,29 @@ const PLANS = [
   }
 ];
 
+const FREELANCER_PLANS = [
+  {
+    id: 'freelancer',
+    name: 'Freelancer Annual Pass',
+    price: 1000,
+    originalPrice: null,
+    listings: 10,
+    popular: true,
+    features: ['10 Active Gigs', 'Unlimited Portfolio Items', 'Verified Freelancer Badge', 'Dedicated "Hire Me" Profile']
+  }
+];
+
 export default function SellerPaywallPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const isFreelancerMode = searchParams.get('mode') === 'freelancer';
+  
   const [user, setUser] = useState<any>(null);
   const [existingPayment, setExistingPayment] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [selectedPlan, setSelectedPlan] = useState<any>(null);
+
+  const plans = isFreelancerMode ? FREELANCER_PLANS : STORE_PLANS;
 
   useEffect(() => {
     async function loadData() {
@@ -81,10 +98,10 @@ export default function SellerPaywallPage() {
     <div className="min-h-screen bg-background pb-32">
       <header className="sticky top-0 z-50 flex items-center justify-between bg-background/90 px-4 py-4 backdrop-blur-md border-b border-border/50">
         <div className="flex items-center gap-3">
-          <Link href="/marketplace" className="p-2 rounded-full hover:bg-secondary transition-colors">
+          <Link href="/become-seller" className="p-2 rounded-full hover:bg-secondary transition-colors">
             <ArrowLeft className="h-5 w-5 text-foreground" />
           </Link>
-          <h1 className="text-xl font-bold text-foreground">Vendor Application</h1>
+          <h1 className="text-xl font-bold text-foreground">{isFreelancerMode ? 'Freelancer Application' : 'Vendor Application'}</h1>
         </div>
       </header>
 
@@ -100,12 +117,14 @@ export default function SellerPaywallPage() {
                 Choose your <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-emerald-500">plan.</span>
               </h2>
               <p className="text-muted-foreground text-lg max-w-xl mx-auto">
-                Get your own verified storefront on PrimeMart. Select how many active products you want to showcase.
+                {isFreelancerMode 
+                  ? "Get your own public portfolio, a dedicated Hire Me page, and start offering gigs today." 
+                  : "Get your own verified storefront on PrimeMart. Select how many active products you want to showcase."}
               </p>
             </div>
 
-            <div className="grid md:grid-cols-3 gap-6 w-full max-w-5xl">
-              {PLANS.map((plan) => (
+            <div className={cn("grid gap-6 w-full max-w-5xl", isFreelancerMode ? "max-w-md" : "md:grid-cols-3")}>
+              {plans.map((plan) => (
                 <div 
                   key={plan.id}
                   className={cn(
@@ -173,7 +192,8 @@ export default function SellerPaywallPage() {
               user={user} 
               existingPayment={existingPayment} 
               amount={selectedPlan.price} 
-              planName={selectedPlan.name} 
+              planName={selectedPlan.name}
+              mode={isFreelancerMode ? 'freelancer' : 'store'}
             />
           </div>
         )}
