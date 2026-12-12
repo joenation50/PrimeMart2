@@ -6,20 +6,28 @@ const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
   try {
-    const { data: listing } = await supabase.from('listings').select('title, price, images, users(name, seller_profiles(theme_color))').eq('id', params.id).maybeSingle();
+    const { data: listing } = await supabase
+      .from('listings')
+      .select('title, price, images, users(name, seller_profiles(theme_color, business_name))')
+      .eq('id', params.id)
+      .maybeSingle();
+
     if (!listing) return { title: 'Listing Not Found | PrimeMart' };
     
     const title = listing.title;
     const priceText = `₦${listing.price.toLocaleString()}`;
     const image = listing.images?.[0] || '';
+    
     const userData = Array.isArray(listing.users) ? listing.users[0] : listing.users;
-    const seller = userData?.name || 'PrimeMart';
     const profileData = Array.isArray(userData?.seller_profiles) ? userData?.seller_profiles[0] : userData?.seller_profiles;
+    
+    const seller = profileData?.business_name || userData?.name || 'PrimeMart';
     const themeColor = profileData?.theme_color || '#22c55e';
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://primemartapp.name.ng';
     const pageUrl = `${baseUrl}/listing/${params.id}`;
     const ogImageUrl = `${baseUrl}/api/og?title=${encodeURIComponent(title)}&subtitle=${encodeURIComponent(priceText)}&image=${encodeURIComponent(image)}&link=${encodeURIComponent(pageUrl)}&color=${encodeURIComponent(themeColor)}`;
-    const description = `Buy ${title} for ${priceText} from ${seller} on PrimeMart. Discover the item, make a deal in-app, or chat directly on WhatsApp.`;
+    
+    const description = `Discover ${title} for ${priceText} from ${seller} on PrimeMart. Chat directly, build a portfolio, or make a deal today.`;
 
     return {
       metadataBase: new URL(baseUrl),

@@ -1,31 +1,21 @@
 'use client';
 
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { createBrowserSupabase } from '@/lib/supabase-browser';
 import { useRouter } from 'next/navigation';
 import { 
   Flame, MessageSquare, Loader2, Plus, Send, Image as ImageIcon, X, 
   CheckCircle2, Heart, Repeat2, Share2, Smile, Bookmark, BookmarkCheck,
-  Sparkles, TrendingUp, Laugh, Zap, CornerDownRight, RefreshCw, MoreHorizontal
+  Sparkles, TrendingUp, Laugh, Zap, CornerDownRight, RefreshCw, MoreHorizontal,
+  Users
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { formatDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-const GRADIENTS = [
-  'bg-gradient-to-r from-pink-500 via-red-500 to-yellow-500',
-  'bg-gradient-to-r from-green-400 to-blue-500',
-  'bg-gradient-to-r from-purple-500 to-pink-500',
-  'bg-gradient-to-r from-yellow-400 to-orange-500',
-];
-
-const REACTIONS = [
-  { type: 'like', icon: Heart, color: 'text-red-500', fill: 'fill-red-500' },
-  { type: 'fire', icon: Flame, color: 'text-orange-500', fill: 'fill-orange-500' },
-  { type: 'laugh', icon: Laugh, color: 'text-yellow-500', fill: 'fill-yellow-500' },
-  { type: 'wow', icon: Zap, color: 'text-blue-500', fill: 'fill-blue-500' },
-];
+const GRADIENTS = ['bg-gradient-to-r from-pink-500 via-red-500 to-yellow-500', 'bg-gradient-to-r from-green-400 to-blue-500', 'bg-gradient-to-r from-purple-500 to-pink-500', 'bg-gradient-to-r from-yellow-400 to-orange-500'];
+const REACTIONS = [{ type: 'like', icon: Heart, color: 'text-red-500', fill: 'fill-red-500' }, { type: 'fire', icon: Flame, color: 'text-orange-500', fill: 'fill-orange-500' }, { type: 'laugh', icon: Laugh, color: 'text-yellow-500', fill: 'fill-yellow-500' }, { type: 'wow', icon: Zap, color: 'text-blue-500', fill: 'fill-blue-500' }];
 
 function renderContent(text: string) {
   if (!text) return null;
@@ -164,7 +154,14 @@ export default function BuzzPage() {
   async function handleRepost(postId: string) {
     if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(40);
     const supabase = createBrowserSupabase();
+    
+    // Optimistic UI update for repost count
+    setBuzzPosts(prev => prev.map(p => p.id === postId ? { ...p, repostCount: (p.repostCount || 0) + 1 } : p));
+    
+    // Insert silently
     await supabase.from('buzz_posts').insert({ user_id: userProfile.id, repost_of: postId });
+    
+    // Fetch in background to show the new repost at the top (without full reload)
     fetchPosts(0, true);
   }
 
@@ -210,10 +207,16 @@ export default function BuzzPage() {
       if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(30);
       setComments([...comments, data]);
       setCommentText(''); setCommentImage(null); setCommentPreview(null); setReplyTo(null);
-      setBuzzPosts(prev => prev.map(p => p.id === activePostId ? { ...p, commentCount: p.commentCount + 1 } : p));
+      // FIXED: Update the count correctly immediately
+      setBuzzPosts(prev => prev.map(p => p.id === activePostId ? { ...p, commentCount: (p.commentCount || 0) + 1 } : p));
     }
     setSubmittingComment(false);
   }
+
+  // Calculate top trending posts (most likes)
+  const trendingPosts = useMemo(() => {
+    return [...buzzPosts].sort((a, b) => (b.likes?.length || 0) - (a.likes?.length || 0)).slice(0, 3);
+  }, [buzzPosts]);
 
   if (loading) return (
     <div className="min-h-screen bg-background p-4 max-w-xl mx-auto space-y-4">
@@ -234,6 +237,29 @@ export default function BuzzPage() {
       </div>
 
       <div className="px-4 max-w-xl mx-auto pb-10 space-y-4 mt-4">
+        
+        {/* NEW: TRENDING SECTION */}
+        {trendingPosts.length > 0 && (
+          <div className="mb-6">
+            <div className="flex items-center gap-2 mb-3 px-1">
+              <TrendingUp className="h-5 w-5 text-orange-500" />
+              <h2 className="text-lg font-black text-foreground">Trending on PrimeMart</h2>
+            </div>
+            <div className="flex gap-3 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {trendingPosts.map((post) => (
+                <div key={post.id} onClick={() => openComments(post.id)} className="w-[260px] shrink-0 bg-card border border-orange-500/20 rounded-2xl p-4 shadow-sm hover:border-orange-500/50 cursor-pointer transition-colors">
+                  <p className="text-xs font-bold text-orange-500 mb-2 flex items-center gap-1"><Flame className="h-3 w-3" /> Hot Post</p>
+                  <p className="text-sm text-foreground line-clamp-3 leading-snug">{post.content}</p>
+                  <div className="mt-3 flex items-center gap-3 text-[10px] font-bold text-muted-foreground">
+                    <span className="flex items-center gap-1 text-red-500"><Heart className="h-3 w-3 fill-red-500" /> {post.likes?.length || 0}</span>
+                    <span className="flex items-center gap-1"><MessageSquare className="h-3 w-3" /> {post.commentCount || 0}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {buzzPosts.length === 0 && !loading && (
           <div className="text-center py-20 text-muted-foreground">
             <Flame className="h-12 w-12 mx-auto mb-4 opacity-20" />
