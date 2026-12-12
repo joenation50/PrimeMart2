@@ -575,3 +575,18 @@ export function Nav() {
     </>
   );
 }
+
+export function Footer() {
+  return (
+    <footer className="border-t border-border/60 bg-background/80 px-4 py-8 backdrop-blur-xl sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-7xl flex-col gap-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+        <p>© {new Date().getFullYear()} {SITE_NAME}. All rights reserved.</p>
+        <nav className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Footer navigation">
+          <Link href="/help" className="transition-colors hover:text-foreground">Help & Support</Link>
+          <Link href="/privacy" className="transition-colors hover:text-foreground">Privacy</Link>
+          <Link href="/terms" className="transition-colors hover:text-foreground">Terms</Link>
+        </nav>
+      </div>
+    </footer>
+  );
+}
