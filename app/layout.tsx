@@ -5,6 +5,7 @@ import { baseMetadata } from '@/lib/seo';
 import { ThemeProvider } from '@/components/theme-provider';
 import { GlobalLayout } from '@/components/global-layout';
 import { PWAInstallBanner } from '@/components/pwa-install-banner';
+import { CallProvider } from '@/components/call-provider';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
@@ -19,11 +20,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <body className={`${inter.variable} font-sans antialiased`}>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
-          <GlobalLayout>
-            {children}
-          </GlobalLayout>
-          
-          <PWAInstallBanner />
+          <CallProvider>
+            <GlobalLayout>
+              {children}
+            </GlobalLayout>
+
+            <PWAInstallBanner />
+          </CallProvider>
         </ThemeProvider>
 
         {/* Service Worker Script */}

@@ -6,21 +6,23 @@ import { useParams, useRouter } from 'next/navigation';
 import { 
   Loader2, ArrowLeft, Send, Package, Check, CheckCheck, Image as ImageIcon, 
   Mic, Smile, X, ChevronDown, Phone, Video, MoreVertical, CornerDownRight,
-  PhoneOff, MicOff, VideoOff, ShieldAlert, Trash2, UserCircle, PhoneCall
+  ShieldAlert, Trash2, UserCircle, PhoneCall
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { formatDate } from '@/lib/format';
+import { useCall } from '@/components/call-provider';
 
 const EMOJIS = ['❤️', '😂', '😮', '😢', '👍', '🔥', '💯', '🙏', '🎉', '😍', '😡', '👏'];
 
-// Free Public STUN servers for WebRTC
-const ICE_SERVERS = {
+// Native browser WebRTC uses Supabase Realtime for signaling.
+// STUN helps peers discover a direct route without adding a calling provider.
+const ICE_SERVERS: RTCConfiguration = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' }
-  ]
+    { urls: 'stun:stun1.l.google.com:19302' },
+  ],
 };
 
 export default function ChatRoomPage() {
@@ -43,34 +45,12 @@ export default function ChatRoomPage() {
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [activeReactionMsgId, setActiveReactionMsgId] = useState<string | null>(null);
 
-  // --- WEBRTC CALL STATE ---
-  const [callState, setCallState] = useState<'idle' | 'calling' | 'receiving' | 'connected' | 'ended'>('idle');
-  const [callType, setCallType] = useState<'audio' | 'video'>('audio');
-  const [incomingCallType, setIncomingCallType] = useState<'audio' | 'video'>('audio');
-  const [callTimer, setCallTimer] = useState(0);
-  const [isMuted, setIsMuted] = useState(false);
-  const [isVideoOff, setIsVideoOff] = useState(false);
-  
-  const localVideoRef = useRef<HTMLVideoElement>(null);
-  const remoteVideoRef = useRef<HTMLVideoElement>(null);
-  const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
-  const localStreamRef = useRef<MediaStream | null>(null);
-  const signalingChannelRef = useRef<any>(null);
+  // Calls live in the root provider so they survive route navigation.
+  const { callState, attachConversation, startCall } = useCall();
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const chatChannelRef = useRef<any>(null);
-
-  // Timer for active calls
-  useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (callState === 'connected') {
-      interval = setInterval(() => setCallTimer(prev => prev + 1), 1000);
-    } else {
-      setCallTimer(0);
-    }
-    return () => clearInterval(interval);
-  }, [callState]);
 
   // 1. INIT CHAT & SIGNALING
   useEffect(() => {
@@ -100,62 +80,27 @@ export default function ChatRoomPage() {
         })
         .subscribe();
 
-      // Setup WebRTC Signaling Channel
-      signalingChannelRef.current = supabase.channel(`call_${chatId}`)
-        .on('broadcast', { event: 'call_request' }, (payload) => {
-          if (payload.payload.sender_id !== user.id) {
-            setIncomingCallType(payload.payload.type);
-            setCallState('receiving');
-          }
-        })
-        .on('broadcast', { event: 'call_accepted' }, async () => {
-          if (peerConnectionRef.current) {
-            const offer = await peerConnectionRef.current.createOffer();
-            await peerConnectionRef.current.setLocalDescription(offer);
-            signalingChannelRef.current.send({ type: 'broadcast', event: 'webrtc_offer', payload: { sdp: offer, sender_id: user.id } });
-            setCallState('connected');
-          }
-        })
-        .on('broadcast', { event: 'call_rejected' }, () => {
-          setCallState('ended');
-          setTimeout(() => setCallState('idle'), 2000);
-        })
-        .on('broadcast', { event: 'webrtc_offer' }, async (payload) => {
-          if (payload.payload.sender_id !== user.id && peerConnectionRef.current) {
-            await peerConnectionRef.current.setRemoteDescription(new RTCSessionDescription(payload.payload.sdp));
-            const answer = await peerConnectionRef.current.createAnswer();
-            await peerConnectionRef.current.setLocalDescription(answer);
-            signalingChannelRef.current.send({ type: 'broadcast', event: 'webrtc_answer', payload: { sdp: answer, sender_id: user.id } });
-            setCallState('connected');
-          }
-        })
-        .on('broadcast', { event: 'webrtc_answer' }, async (payload) => {
-          if (payload.payload.sender_id !== user.id && peerConnectionRef.current) {
-            await peerConnectionRef.current.setRemoteDescription(new RTCSessionDescription(payload.payload.sdp));
-          }
-        })
-        .on('broadcast', { event: 'ice_candidate' }, async (payload) => {
-          if (payload.payload.sender_id !== user.id && peerConnectionRef.current) {
-            try {
-              await peerConnectionRef.current.addIceCandidate(new RTCIceCandidate(payload.payload.candidate));
-            } catch (e) { console.error("ICE Error:", e); }
-          }
-        })
-        .on('broadcast', { event: 'call_ended' }, () => {
-          endCall(false);
-        })
-        .subscribe();
+      // Call signaling is owned by the persistent CallProvider.
     }
     initChat();
 
     return () => {
       const supabase = createBrowserSupabase();
       if (chatChannelRef.current) supabase.removeChannel(chatChannelRef.current);
-      if (signalingChannelRef.current) supabase.removeChannel(signalingChannelRef.current);
-      if (peerConnectionRef.current) peerConnectionRef.current.close();
-      if (localStreamRef.current) localStreamRef.current.getTracks().forEach(t => t.stop());
+      // The persistent CallProvider owns call cleanup and stays mounted across navigation.
     };
   }, [chatId, router]);
+
+  useEffect(() => {
+    if (!otherUser) return;
+    const profile = Array.isArray(otherUser.seller_profiles) ? otherUser.seller_profiles[0] : otherUser.seller_profiles;
+    const name = profile?.business_name || otherUser.name || 'User';
+    attachConversation({
+      chatId,
+      name,
+      avatar: profile?.logo_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}`,
+    });
+  }, [attachConversation, chatId, otherUser]);
 
   useEffect(() => { 
     if (!showScrollBottom && callState === 'idle') {
@@ -167,114 +112,6 @@ export default function ChatRoomPage() {
     if (!scrollContainerRef.current) return;
     const { scrollTop, scrollHeight, clientHeight } = scrollContainerRef.current;
     setShowScrollBottom(scrollHeight - scrollTop - clientHeight > 200);
-  }
-
-  // --- WEBRTC LOGIC ---
-  async function setupPeerConnection(type: 'audio' | 'video') {
-    peerConnectionRef.current = new RTCPeerConnection(ICE_SERVERS);
-
-    peerConnectionRef.current.onicecandidate = (event) => {
-      if (event.candidate && signalingChannelRef.current) {
-        signalingChannelRef.current.send({ type: 'broadcast', event: 'ice_candidate', payload: { candidate: event.candidate, sender_id: currentUser.id } });
-      }
-    };
-
-    peerConnectionRef.current.ontrack = (event) => {
-      if (remoteVideoRef.current) {
-        remoteVideoRef.current.srcObject = event.streams[0];
-      }
-    };
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ 
-        video: type === 'video', 
-        audio: true 
-      });
-      localStreamRef.current = stream;
-      if (localVideoRef.current) localVideoRef.current.srcObject = stream;
-      
-      stream.getTracks().forEach(track => peerConnectionRef.current?.addTrack(track, stream));
-    } catch (err) {
-      alert("Could not access camera/microphone. Please check permissions.");
-      setCallState('idle');
-    }
-  }
-
-  async function startCall(type: 'audio' | 'video') {
-    setCallType(type);
-    setCallState('calling');
-    setShowOptionsMenu(false);
-    
-    await setupPeerConnection(type);
-    signalingChannelRef.current.send({ type: 'broadcast', event: 'call_request', payload: { sender_id: currentUser.id, type } });
-    
-    // Timeout if they don't answer
-    setTimeout(() => {
-      if (callState === 'calling') {
-        endCall(true);
-        alert("No answer.");
-      }
-    }, 30000);
-  }
-
-  async function acceptCall() {
-    await setupPeerConnection(incomingCallType);
-    signalingChannelRef.current.send({ type: 'broadcast', event: 'call_accepted', payload: { sender_id: currentUser.id } });
-    setCallState('connected');
-  }
-
-  async function endCall(notifyOther = true) {
-    // 1. Notify the other user to close their screen
-    if (notifyOther && signalingChannelRef.current) {
-      signalingChannelRef.current.send({ type: 'broadcast', event: 'call_ended', payload: { sender_id: currentUser.id } });
-    }
-
-    // 2. Close WebRTC connections & Cameras
-    if (peerConnectionRef.current) {
-      peerConnectionRef.current.close();
-      peerConnectionRef.current = null;
-    }
-    if (localStreamRef.current) {
-      localStreamRef.current.getTracks().forEach(t => t.stop());
-      localStreamRef.current = null;
-    }
-    
-    setCallState('ended');
-    setTimeout(() => setCallState('idle'), 1500);
-
-    // 3. SAVE CALL LOG TO DATABASE
-    if (callTimer > 0 || callState === 'calling' || callState === 'receiving') {
-      const supabase = createBrowserSupabase();
-      const durationText = callTimer > 0 ? `${Math.floor(callTimer / 60)}m ${callTimer % 60}s` : 'Missed';
-      const callIcon = callType === 'video' ? '📹' : '📞';
-      
-      await supabase.from('messages').insert({ 
-        conversation_id: chatId, 
-        sender_id: currentUser.id, 
-        content: `${callIcon} ${callType === 'video' ? 'Video' : 'Voice'} call (${durationText})`, 
-        message_type: 'system' 
-      });
-    }
-  }
-
-  function toggleMute() {
-    if (localStreamRef.current) {
-      const audioTrack = localStreamRef.current.getAudioTracks()[0];
-      if (audioTrack) {
-        audioTrack.enabled = !audioTrack.enabled;
-        setIsMuted(!audioTrack.enabled);
-      }
-    }
-  }
-
-  function toggleVideo() {
-    if (localStreamRef.current) {
-      const videoTrack = localStreamRef.current.getVideoTracks()[0];
-      if (videoTrack) {
-        videoTrack.enabled = !videoTrack.enabled;
-        setIsVideoOff(!videoTrack.enabled);
-      }
-    }
   }
 
   // --- CHAT LOGIC ---
@@ -442,70 +279,7 @@ export default function ChatRoomPage() {
         )}
       </div>
 
-      {/* --- REAL WEBRTC CALL UI OVERLAYS --- */}
-
-      {/* RECEIVING CALL MODAL */}
-      {callState === 'receiving' && (
-        <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-card w-full max-w-sm rounded-3xl p-8 flex flex-col items-center text-center animate-in zoom-in-95">
-            <div className="relative h-24 w-24 rounded-full overflow-hidden border-4 border-primary/20 mb-6 animate-pulse">
-              <Image src={displayAvatar} alt="User" fill className="object-cover" />
-            </div>
-            <h2 className="text-2xl font-bold mb-2">{displayName}</h2>
-            <p className="text-muted-foreground mb-8">Incoming {incomingCallType} call...</p>
-            
-            <div className="flex gap-4 w-full">
-              <button onClick={() => endCall(true)} className="flex-1 py-4 bg-red-500 text-white rounded-2xl font-bold flex justify-center items-center gap-2 hover:bg-red-600"><PhoneOff className="h-5 w-5" /> Decline</button>
-              <button onClick={acceptCall} className="flex-1 py-4 bg-green-500 text-white rounded-2xl font-bold flex justify-center items-center gap-2 hover:bg-green-600 animate-bounce"><Phone className="h-5 w-5" /> Accept</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ACTIVE CALL SCREEN */}
-      {(callState === 'calling' || callState === 'connected') && (
-        <div className="fixed inset-0 z-[200] bg-black flex flex-col items-center justify-between py-10 animate-in slide-in-from-bottom-full duration-300">
-          
-          {/* Remote Video */}
-          <video 
-            ref={remoteVideoRef} 
-            autoPlay 
-            playsInline 
-            className={cn("absolute inset-0 w-full h-full object-cover", callType === 'audio' && "hidden")} 
-          />
-
-          {/* Audio Only Display */}
-          {callType === 'audio' && (
-            <div className="flex-1 flex flex-col items-center justify-center gap-4 z-10">
-              <div className="relative h-32 w-32 rounded-full overflow-hidden border-4 border-zinc-800 shadow-2xl">
-                 <Image src={displayAvatar} alt="User" fill className="object-cover" />
-              </div>
-              <h2 className="text-2xl font-bold text-white">{displayName}</h2>
-              <p className="text-zinc-400 font-medium">{callState === 'calling' ? 'Ringing...' : `${Math.floor(callTimer/60).toString().padStart(2, '0')}:${(callTimer%60).toString().padStart(2, '0')}`}</p>
-            </div>
-          )}
-
-          {/* Local Video (PiP) */}
-          <video 
-            ref={localVideoRef} 
-            autoPlay 
-            playsInline 
-            muted 
-            className={cn("absolute top-6 right-6 w-28 h-40 bg-zinc-900 rounded-2xl border-2 border-zinc-700 object-cover z-20 shadow-2xl", callType === 'audio' && "hidden")} 
-          />
-
-          {/* Controls */}
-          <div className="absolute bottom-12 left-0 right-0 flex items-center justify-center gap-6 z-20">
-            <button onClick={toggleMute} className={cn("h-14 w-14 rounded-full flex items-center justify-center transition", isMuted ? "bg-white text-black" : "bg-zinc-800 text-white hover:bg-zinc-700")}>
-              {isMuted ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
-            </button>
-            <button onClick={() => endCall(true)} className="h-16 w-16 rounded-full bg-red-500 text-white flex items-center justify-center hover:scale-105 transition shadow-xl shadow-red-500/20"><PhoneOff className="h-7 w-7" /></button>
-            <button onClick={toggleVideo} className={cn("h-14 w-14 rounded-full flex items-center justify-center transition", isVideoOff ? "bg-white text-black" : "bg-zinc-800 text-white hover:bg-zinc-700")}>
-              {isVideoOff ? <VideoOff className="h-6 w-6" /> : <Video className="h-6 w-6" />}
-            </button>
-          </div>
-        </div>
-      )}
+      {/* The persistent CallProvider renders the call dock above every route. */}
     </div>
   );
 }
