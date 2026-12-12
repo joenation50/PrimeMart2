@@ -99,92 +99,203 @@ export function SignupFlow() {
 
     return (
       <div className={cn(
-        "fixed inset-0 z-[200] flex flex-col items-center justify-center bg-background/95 backdrop-blur-2xl transition-opacity duration-700",
+        "fixed inset-0 z-[200] flex flex-col items-center justify-center overflow-hidden bg-background/95 backdrop-blur-2xl transition-opacity duration-700",
         fadeOut ? "opacity-0 pointer-events-none" : "opacity-100"
       )}>
-        {/* 3D CSS Animations */}
-        <style jsx>{`
-          .scene {
-            perspective: 1200px;
-          }
-          .card-3d {
+        {/* Compiler-safe CSS animation definitions. A plain style tag avoids the styled-jsx SWC crash. */}
+        <style>{`
+          .signup-success-scene {
+            perspective: 1400px;
             transform-style: preserve-3d;
-            animation: float 4s ease-in-out infinite;
           }
-          .layer-1 { transform: translateZ(40px); }
-          .layer-2 { transform: translateZ(20px); }
-          .layer-3 { transform: translateZ(0px); }
-          
-          @keyframes float {
-            0%, 100% { transform: translateY(0px) rotateX(5deg) rotateY(-5deg); }
-            50% { transform: translateY(-15px) rotateX(-5deg) rotateY(5deg); }
+          .signup-success-orbit {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 15rem;
+            height: 15rem;
+            border: 1px solid hsl(var(--primary) / 0.2);
+            border-radius: 9999px;
+            transform: translate(-50%, -50%) rotateX(68deg) rotateZ(0deg);
+            animation: signup-orbit 9s linear infinite;
           }
-          @keyframes pulse-ring {
-            0% { transform: scale(0.8); opacity: 0.5; }
-            100% { transform: scale(1.5); opacity: 0; }
+          .signup-success-orbit::after {
+            content: '';
+            position: absolute;
+            top: -0.35rem;
+            left: 50%;
+            width: 0.7rem;
+            height: 0.7rem;
+            border-radius: 9999px;
+            background: hsl(var(--primary));
+            box-shadow: 0 0 1.5rem hsl(var(--primary) / 0.9);
+            transform: translateX(-50%);
           }
-          @keyframes slide-up {
-            from { opacity: 0; transform: translateY(20px); }
+          .signup-success-orbit-secondary {
+            width: 12rem;
+            height: 12rem;
+            border-color: hsl(var(--primary) / 0.12);
+            transform: translate(-50%, -50%) rotateX(68deg) rotateZ(90deg);
+            animation-duration: 12s;
+            animation-direction: reverse;
+          }
+          .signup-success-card {
+            position: relative;
+            width: 10rem;
+            height: 10rem;
+            transform-style: preserve-3d;
+            animation: signup-float 4.5s ease-in-out infinite;
+          }
+          .signup-success-card::before,
+          .signup-success-card::after {
+            content: '';
+            position: absolute;
+            inset: 1rem;
+            border-radius: 1.75rem;
+            pointer-events: none;
+          }
+          .signup-success-card::before {
+            background: linear-gradient(135deg, hsl(var(--primary) / 0.6), transparent 55%);
+            transform: translateZ(-2rem) scale(1.08);
+            filter: blur(0.35rem);
+          }
+          .signup-success-card::after {
+            inset: 1.35rem;
+            border: 1px solid hsl(var(--primary-foreground) / 0.3);
+            transform: translateZ(2.5rem);
+            opacity: 0.65;
+          }
+          .signup-success-layer-back {
+            transform: translateZ(-2rem) rotateZ(-7deg) scale(0.92);
+            filter: blur(0.15rem);
+            opacity: 0.45;
+          }
+          .signup-success-layer-middle {
+            transform: translateZ(0.5rem) rotateZ(4deg) scale(0.96);
+            opacity: 0.7;
+          }
+          .signup-success-layer-front {
+            transform: translateZ(3rem);
+            box-shadow: 0 1.5rem 3rem -1rem hsl(var(--primary) / 0.55), inset 0 1px 0 hsl(var(--primary-foreground) / 0.35);
+          }
+          .signup-success-shine {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            border-radius: 1rem;
+            pointer-events: none;
+          }
+          .signup-success-shine::after {
+            content: '';
+            position: absolute;
+            top: -35%;
+            left: -80%;
+            width: 45%;
+            height: 170%;
+            background: linear-gradient(90deg, transparent, hsl(var(--primary-foreground) / 0.5), transparent);
+            transform: rotate(25deg);
+            animation: signup-shine 3.8s ease-in-out infinite;
+          }
+          .signup-success-ring {
+            animation: signup-ring 2.4s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+          }
+          .signup-success-content {
+            animation: signup-slide-up 0.8s ease-out both;
+          }
+          .signup-success-delay-1 { animation-delay: 0.2s; opacity: 0; }
+          .signup-success-delay-2 { animation-delay: 0.4s; opacity: 0; }
+          .signup-success-delay-3 { animation-delay: 0.6s; opacity: 0; }
+          .signup-success-progress {
+            transform-origin: left center;
+            animation: signup-load 2.5s linear forwards;
+          }
+          @keyframes signup-float {
+            0%, 100% { transform: translateY(0) rotateX(7deg) rotateY(-9deg) rotateZ(-1deg); }
+            50% { transform: translateY(-1rem) rotateX(-7deg) rotateY(9deg) rotateZ(1deg); }
+          }
+          @keyframes signup-orbit {
+            from { transform: translate(-50%, -50%) rotateX(68deg) rotateZ(0deg); }
+            to { transform: translate(-50%, -50%) rotateX(68deg) rotateZ(360deg); }
+          }
+          @keyframes signup-ring {
+            0% { transform: translate(-50%, -50%) scale(0.72); opacity: 0.55; }
+            70%, 100% { transform: translate(-50%, -50%) scale(1.55); opacity: 0; }
+          }
+          @keyframes signup-shine {
+            0%, 28% { left: -80%; }
+            65%, 100% { left: 150%; }
+          }
+          @keyframes signup-slide-up {
+            from { opacity: 0; transform: translateY(1.25rem); }
             to { opacity: 1; transform: translateY(0); }
           }
-          .animate-ring {
-            animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+          @keyframes signup-load {
+            from { transform: scaleX(0); }
+            to { transform: scaleX(1); }
           }
-          .animate-slide-up {
-            animation: slide-up 0.8s ease-out forwards;
+          @media (prefers-reduced-motion: reduce) {
+            .signup-success-card,
+            .signup-success-orbit,
+            .signup-success-ring,
+            .signup-success-shine::after,
+            .signup-success-content,
+            .signup-success-progress {
+              animation: none;
+            }
+            .signup-success-delay-1,
+            .signup-success-delay-2,
+            .signup-success-delay-3 {
+              opacity: 1;
+            }
           }
-          .delay-1 { animation-delay: 0.2s; opacity: 0; }
-          .delay-2 { animation-delay: 0.4s; opacity: 0; }
-          .delay-3 { animation-delay: 0.6s; opacity: 0; }
         `}</style>
 
-        <div className="scene relative flex flex-col items-center">
-          
+        <div className="signup-success-scene relative flex flex-col items-center">
           {/* Glowing Background Rings */}
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 bg-primary/20 rounded-full animate-ring" />
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 bg-primary/10 rounded-full animate-ring" style={{ animationDelay: '0.5s' }} />
+          <div className="signup-success-ring absolute left-1/2 top-1/2 h-48 w-48 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/20" />
+          <div className="signup-success-ring absolute left-1/2 top-1/2 h-48 w-48 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10" style={{ animationDelay: '0.5s' }} />
+          <div className="signup-success-orbit" aria-hidden="true" />
+          <div className="signup-success-orbit signup-success-orbit-secondary" aria-hidden="true" />
 
           {/* 3D Floating Card */}
-          <div className="card-3d relative w-40 h-40 flex items-center justify-center mb-8">
+          <div className="signup-success-card relative mb-8 flex items-center justify-center">
             {/* Back Layer */}
-            <div className="absolute inset-0 bg-primary/20 rounded-[2rem] layer-1 blur-sm" />
+            <div className="signup-success-layer-back absolute inset-0 rounded-[2rem] bg-primary/25" />
             {/* Middle Layer */}
-            <div className="absolute inset-2 bg-primary/40 rounded-[1.5rem] layer-2" />
+            <div className="signup-success-layer-middle absolute inset-2 rounded-[1.5rem] bg-primary/45" />
             {/* Front Layer */}
-            <div className="absolute inset-4 bg-primary text-primary-foreground rounded-2xl layer-3 shadow-2xl flex items-center justify-center border border-white/20">
+            <div className="signup-success-layer-front absolute inset-4 flex items-center justify-center rounded-2xl border border-white/20 bg-primary text-primary-foreground">
               <Sparkles className="h-12 w-12 text-white drop-shadow-md" />
+              <div className="signup-success-shine" />
             </div>
           </div>
 
           {/* Text Content */}
-          <div className="text-center space-y-3 z-10">
-            <h2 className="text-3xl font-black text-foreground animate-slide-up delay-1 tracking-tight">
+          <div className="z-10 space-y-3 text-center">
+            <h2 className="signup-success-content signup-success-delay-1 text-3xl font-black tracking-tight text-foreground">
               Welcome to PrimeMart!
             </h2>
-            <p className="text-muted-foreground font-medium animate-slide-up delay-2">
+            <p className="signup-success-content signup-success-delay-2 font-medium text-muted-foreground">
               Hi {data.name.split(' ')[0]}, your account is ready.
             </p>
             
             {isSelling ? (
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 text-primary font-bold text-sm animate-slide-up delay-3 border border-primary/20 mt-2">
+              <div className="signup-success-content signup-success-delay-3 mt-2 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-4 py-2 text-sm font-bold text-primary">
                 {isFreelancer ? <Briefcase className="h-4 w-4" /> : <Store className="h-4 w-4" />}
                 {isFreelancer ? 'Setting up your Portfolio...' : 'Setting up your Store...'}
               </div>
             ) : (
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-500/10 text-blue-500 font-bold text-sm animate-slide-up delay-3 border border-blue-500/20 mt-2">
+              <div className="signup-success-content signup-success-delay-3 mt-2 inline-flex items-center gap-2 rounded-full border border-blue-500/20 bg-blue-500/10 px-4 py-2 text-sm font-bold text-blue-500">
                 <Sparkles className="h-4 w-4" /> Exploring the Marketplace...
               </div>
             )}
           </div>
           
           {/* Loading Indicator */}
-          <div className="mt-12 flex flex-col items-center gap-2 animate-slide-up delay-3">
-            <div className="h-1.5 w-32 bg-secondary rounded-full overflow-hidden">
-              <div className="h-full bg-primary animate-[pulse_1s_ease-in-out_infinite] w-full origin-left" style={{ animation: 'load 2.5s linear forwards' }} />
+          <div className="signup-success-content signup-success-delay-3 mt-12 flex flex-col items-center gap-2">
+            <div className="h-1.5 w-32 overflow-hidden rounded-full bg-secondary">
+              <div className="signup-success-progress h-full w-full rounded-full bg-primary" />
             </div>
-            <style jsx>{`
-               @keyframes load { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-            `}</style>
           </div>
 
         </div>
