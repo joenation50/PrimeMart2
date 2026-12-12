@@ -72,10 +72,14 @@ export interface SellerProfile {
 
   // NEW FIELDS FOR FREELANCER / STORE THEMES
   logo_url?: string | null;
+  banner_url?: string | null;
   theme_color?: string;
   categories?: string[];
   hourly_rate?: number | null;
   skills?: string[];
+  experience_level?: string;
+  languages?: string[];
+  availability?: string;
 }
 
 export interface Category {
@@ -93,13 +97,12 @@ export interface Listing {
   seller_id: string;
   title: string;
   title_normalized?: string;
-  tags?: string[];
+  
   description: string | null;
   price: number;
   currency: string;
   price_negotiable: boolean;
   
-  // Adjusted to match the actual DB schema (text, not uuid)
   category?: string; 
   category_id?: string | null; 
   
@@ -110,7 +113,6 @@ export interface Listing {
   featured_until: string | null;
   last_confirmed_at?: string;
   
-  // DB uses views, your type used view_count. We support both.
   view_count?: number; 
   views?: number;
   click_count?: number;
@@ -118,6 +120,11 @@ export interface Listing {
   created_at: string;
   updated_at?: string;
   deleted_at?: string | null;
+
+  // NEW FIELDS FOR FREELANCER GIGS
+  delivery_time?: string;
+  revisions?: string;
+  tags?: string[];
   
   seller?: any; 
   seller_profile?: SellerProfile;
@@ -142,7 +149,6 @@ export interface Payment {
   amount: number;
   currency: string;
   
-  // DB uses proof_url, your type used screenshot_url. We support both.
   screenshot_url?: string; 
   proof_url?: string;
   application_data?: any;

@@ -1,6 +1,6 @@
 'use client';
 
-import { Loader2, CheckCircle2 } from 'lucide-react';
+import { Loader2, CheckCircle2, Briefcase, Store } from 'lucide-react';
 import type { SignupData } from './SignupFlow';
 
 export function Step4Confirm({
@@ -13,6 +13,7 @@ export function Step4Confirm({
   onSubmit: () => void;
 }) {
   const isSelling = data.intent === 'sell';
+  const isFreelancer = data.account_mode === 'freelancer';
 
   return (
     <div className="space-y-6">
@@ -38,7 +39,7 @@ export function Step4Confirm({
         {isSelling && (
           <>
             <div className="flex justify-between border-b border-border pb-2">
-              <span className="text-muted-foreground">Business</span>
+              <span className="text-muted-foreground">{isFreelancer ? 'Title' : 'Business'}</span>
               <span className="font-medium text-foreground">{data.business_name}</span>
             </div>
             <div className="flex justify-between border-b border-border pb-2">
@@ -56,9 +57,18 @@ export function Step4Confirm({
       {isSelling && (
         <div className="rounded-xl bg-primary/10 p-4 text-sm text-primary border border-primary/20">
           <p className="font-medium flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4" /> Next step: Payment
+            {isFreelancer ? <Briefcase className="h-4 w-4" /> : <Store className="h-4 w-4" />}
+            Next step: Payment
           </p>
-          <p className="mt-1 opacity-90">After creating your account, you'll choose a plan: Starter Plan (Promo): ₦5,000 for 20 listings (Normally ₦9,000); Growth Plan: ₦15,000 for 50 listings; or Pro Plan: ₦30,000 for 100 listings.</p>
+          {isFreelancer ? (
+            <p className="mt-1 opacity-90">
+              After creating your account, you'll unlock the **Freelancer Pass: ₦1,000/year** for unlimited portfolio items and 10 active gigs.
+            </p>
+          ) : (
+            <p className="mt-1 opacity-90">
+              After creating your account, you'll choose a plan: Starter Plan (Promo): ₦5,000 for 20 listings (Normally ₦9,000); Growth Plan: ₦15,000 for 50 listings; or Pro Plan: ₦30,000 for 100 listings.
+            </p>
+          )}
         </div>
       )}
 

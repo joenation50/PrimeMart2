@@ -42,8 +42,8 @@ export async function signupAction(formData: FormData) {
   const password = formData.get('password') as string;
   const name = formData.get('name') as string || email.split('@')[0];
   
-  // Extract the new fields from the 4-step signup flow
   const intent = formData.get('intent') as string || 'browse';
+  const mode = formData.get('mode') as string || 'store'; // 'store' or 'freelancer'
   const whatsapp = formData.get('whatsapp') as string || null;
   const city = formData.get('city') as string || null;
   const business_name = formData.get('business_name') as string || null;
@@ -65,7 +65,7 @@ export async function signupAction(formData: FormData) {
       email: email,
       phone: whatsapp,
       role: isSelling ? 'seller' : 'buyer',
-      account_mode: 'store', // <--- Added Default Mode
+      account_mode: mode, // <--- SAVES FREELANCER OR STORE
       seller_status: isSelling ? 'unpaid' : null,
       seller_code: `USR-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
       country: 'NG',
@@ -80,12 +80,12 @@ export async function signupAction(formData: FormData) {
       return { error: "Failed to create user profile. Please contact support." };
     }
 
-    // Optional: If they are selling, you might want to auto-create a basic seller profile
+    // Create their initial profile
     if (isSelling) {
       await supabase.from('seller_profiles').insert({
         user_id: data.user.id,
         real_name: name,
-        business_name: business_name || `${name}'s Store`,
+        business_name: business_name || name,
         based_city: city || 'Lagos',
         based_country: 'NG'
       });
@@ -97,9 +97,9 @@ export async function signupAction(formData: FormData) {
     return { requiresEmailConfirmation: true, email };
   }
   
-  // If they intended to sell, send them straight to the paywall!
+  // Send them to the correct paywall based on their choice!
   if (intent === 'sell') {
-    return { redirectTo: '/seller/paywall?mode=store' };
+    return { redirectTo: `/seller/paywall?mode=${mode}` };
   }
   
   return { redirectTo: '/marketplace' };

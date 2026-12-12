@@ -3,20 +3,12 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createBrowserSupabase } from '@/lib/supabase-browser';
-import { Loader2, Upload, X, ArrowLeft, AlertCircle, Lock, Briefcase, PlusCircle } from 'lucide-react';
+import { Loader2, Upload, X, ArrowLeft, AlertCircle, Lock, Briefcase, PlusCircle, Clock, RefreshCcw, Tag } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 
-const FALLBACK_CATEGORIES = [
-  { id: '1', name: 'Fashion' }, { id: '2', name: 'Electronics' },
-  { id: '3', name: 'Gadgets' }, { id: '4', name: 'Home' },
-  { id: '5', name: 'Services' }, { id: '6', name: 'Gigs' },
-  { id: '7', name: 'Vehicles' }, { id: '8', name: 'Transport' },
-  { id: '9', name: 'Food' }, { id: '10', name: 'Beauty' },
-  { id: '11', name: 'Health' }, { id: '12', name: 'Tutorials' },
-  { id: '13', name: 'Others' },
-];
+const FALLBACK_CATEGORIES = [{ id: '1', name: 'Fashion' }, { id: '2', name: 'Electronics' }, { id: '3', name: 'Gadgets' }, { id: '4', name: 'Home' }, { id: '5', name: 'Services' }, { id: '6', name: 'Gigs' }, { id: '7', name: 'Vehicles' }, { id: '8', name: 'Transport' }, { id: '9', name: 'Food' }, { id: '10', name: 'Beauty' }, { id: '11', name: 'Health' }, { id: '12', name: 'Tutorials' }, { id: '13', name: 'Others' }];
 
 export default function SellerNewListingPage() {
   const router = useRouter();
@@ -27,12 +19,15 @@ export default function SellerNewListingPage() {
   const [isAtLimit, setIsAtLimit] = useState(false);
   const [isFreelancer, setIsFreelancer] = useState(false);
 
-  const [form, setForm] = useState({
-    title: '',
-    price: '',
-    category: '',
-    description: '',
+  const [form, setForm] = useState({ 
+    title: '', 
+    price: '', 
+    category: '', 
+    description: '', 
     price_negotiable: false,
+    delivery_time: '',
+    revisions: '',
+    tags: ''
   });
 
   const [files, setFiles] = useState<File[]>([]);
@@ -50,11 +45,7 @@ export default function SellerNewListingPage() {
 
       const maxLimit = isPro ? 10 : 20;
 
-      const { count } = await supabase
-        .from('listings')
-        .select('*', { count: 'exact', head: true })
-        .eq('seller_id', user.id)
-        .eq('status', 'active');
+      const { count } = await supabase.from('listings').select('*', { count: 'exact', head: true }).eq('seller_id', user.id).eq('status', 'active');
 
       if (count !== null && count >= maxLimit) {
         setIsAtLimit(true);
@@ -62,15 +53,10 @@ export default function SellerNewListingPage() {
         return;
       }
 
-      const { data, error } = await supabase
-        .from('categories')
-        .select('*')
-        .eq('active', true)
-        .order('name');
-
-      if (!error && data && data.length > 0) {
-        setCategories(data);
-      }
+      const { data, error } = await supabase.from('categories').select('*').eq('active', true).order('name');
+      if (!error && data && data.length > 0) setCategories(data);
+      
+      if (isPro) setForm(prev => ({ ...prev, category: 'Gigs' }));
       setLoading(false);
     }
     fetchData();
@@ -125,8 +111,8 @@ export default function SellerNewListingPage() {
 
       if (uploadedUrls.length === 0) throw new Error('Image upload failed.');
 
-      // If freelancer, auto-assign category to Services/Gigs if they didn't pick
       const finalCategory = isFreelancer && form.category === 'Others' ? 'Gigs' : form.category;
+      const parsedTags = form.tags ? form.tags.split(',').map(t => t.trim()).filter(Boolean) : [];
 
       const { error } = await supabase.from('listings').insert({
         seller_id: user.id,
@@ -136,7 +122,11 @@ export default function SellerNewListingPage() {
         description: form.description,
         price_negotiable: isFreelancer ? false : form.price_negotiable,
         images: uploadedUrls,
-        status: 'active'
+        status: 'active',
+        // NEW FREELANCER FIELDS
+        delivery_time: isFreelancer ? form.delivery_time : null,
+        revisions: isFreelancer ? form.revisions : null,
+        tags: parsedTags
       });
 
       if (error) throw new Error(`Database Error: ${error.message}`);
@@ -155,9 +145,7 @@ export default function SellerNewListingPage() {
         <div className="glass-card rounded-3xl p-12">
           <Lock className="h-16 w-16 text-muted-foreground mx-auto mb-4 opacity-50" />
           <h1 className="text-2xl font-bold text-foreground mb-2">Limit Reached</h1>
-          <p className="text-muted-foreground mb-8">
-            You have reached the maximum limit of {isFreelancer ? '10' : '20'} active {isFreelancer ? 'gigs' : 'listings'}.
-          </p>
+          <p className="text-muted-foreground mb-8">You have reached the maximum limit of {isFreelancer ? '10' : '20'} active {isFreelancer ? 'gigs' : 'listings'}.</p>
           <Link href="/seller/listings" className="rounded-full bg-primary px-8 py-3 font-semibold text-primary-foreground">Go Back</Link>
         </div>
       </div>
@@ -166,20 +154,14 @@ export default function SellerNewListingPage() {
 
   return (
     <div className="container mx-auto max-w-2xl px-4 py-12 pb-32">
-      <Link href="/seller" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-8">
-        <ArrowLeft className="h-4 w-4" /> Back to Dashboard
-      </Link>
+      <Link href="/seller" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-8"><ArrowLeft className="h-4 w-4" /> Back to Dashboard</Link>
       
       <div className="flex items-center gap-3 mb-8">
         {isFreelancer ? <Briefcase className="h-8 w-8 text-teal-500" /> : <PlusCircle className="h-8 w-8 text-primary" />}
         <h1 className="text-3xl font-bold text-foreground">{isFreelancer ? 'Create a Gig' : 'Create a Listing'}</h1>
       </div>
 
-      {errorMsg && (
-        <div className="mb-6 flex items-center gap-2 rounded-xl bg-red-500/10 p-4 text-red-500">
-          <AlertCircle className="h-5 w-5 shrink-0" /><p className="text-sm">{errorMsg}</p>
-        </div>
-      )}
+      {errorMsg && <div className="mb-6 flex items-center gap-2 rounded-xl bg-red-500/10 p-4 text-red-500"><AlertCircle className="h-5 w-5 shrink-0" /><p className="text-sm">{errorMsg}</p></div>}
 
       <form onSubmit={handleSubmit} className="glass-card rounded-3xl p-8 space-y-6">
         <div>
@@ -201,40 +183,36 @@ export default function SellerNewListingPage() {
           </div>
         </div>
 
-        <div>
-          <label className="mb-2 block text-sm font-medium">{isFreelancer ? 'Gig Title' : 'Listing Title'}</label>
-          <input type="text" required value={form.title} onChange={e => setForm({...form, title: e.target.value})} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary" placeholder={isFreelancer ? "e.g. I will build a modern React website for your business" : "e.g. iPhone 13 Pro Max 256GB"} />
-        </div>
+        <div><label className="mb-2 block text-sm font-medium">{isFreelancer ? 'Gig Title' : 'Listing Title'}</label><input type="text" required value={form.title} onChange={e => setForm({...form, title: e.target.value})} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary" placeholder={isFreelancer ? "e.g. I will build a modern React website for your business" : "e.g. iPhone 13 Pro Max 256GB"} /></div>
 
         <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="mb-2 block text-sm font-medium">{isFreelancer ? 'Starting Price (₦)' : 'Price (₦)'}</label>
-            <input type="number" required value={form.price} onChange={e => setForm({...form, price: e.target.value})} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary" placeholder="50000" />
-          </div>
-          <div>
-            <label className="mb-2 block text-sm font-medium">Category</label>
-            <select required value={form.category} onChange={e => setForm({...form, category: e.target.value})} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary">
-              <option value="" disabled>Select category</option>
-              {categories.map(c => <option key={c.id} value={c.name || c.slug || c.id}>{c.name}</option>)}
-            </select>
-          </div>
+          <div><label className="mb-2 block text-sm font-medium">{isFreelancer ? 'Starting Price (₦)' : 'Price (₦)'}</label><input type="number" required value={form.price} onChange={e => setForm({...form, price: e.target.value})} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary" placeholder="50000" /></div>
+          <div><label className="mb-2 block text-sm font-medium">Category</label><select required value={form.category} onChange={e => setForm({...form, category: e.target.value})} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary"><option value="" disabled>Select category</option>{categories.map(c => <option key={c.id} value={c.name || c.slug || c.id}>{c.name}</option>)}</select></div>
         </div>
 
-        {!isFreelancer && (
-          <div className="flex items-center gap-2">
-            <input type="checkbox" id="negotiable" checked={form.price_negotiable} onChange={e => setForm({...form, price_negotiable: e.target.checked})} className="h-4 w-4 rounded border-border text-primary focus:ring-primary" />
-            <label htmlFor="negotiable" className="text-sm font-medium cursor-pointer">Price is negotiable</label>
+        {/* FREELANCER SPECIFIC FIELDS */}
+        {isFreelancer && (
+          <div className="grid grid-cols-2 gap-4 bg-teal-500/5 p-4 rounded-2xl border border-teal-500/20">
+            <div>
+              <label className="mb-2 flex items-center gap-2 text-sm font-bold text-teal-600 dark:text-teal-400"><Clock className="h-4 w-4" /> Delivery Time</label>
+              <input type="text" required value={form.delivery_time} onChange={e => setForm({...form, delivery_time: e.target.value})} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-teal-500" placeholder="e.g. 3 Days" />
+            </div>
+            <div>
+              <label className="mb-2 flex items-center gap-2 text-sm font-bold text-teal-600 dark:text-teal-400"><RefreshCcw className="h-4 w-4" /> Revisions</label>
+              <input type="text" required value={form.revisions} onChange={e => setForm({...form, revisions: e.target.value})} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-teal-500" placeholder="e.g. 2 Revisions" />
+            </div>
+            <div className="col-span-2">
+              <label className="mb-2 flex items-center gap-2 text-sm font-bold text-teal-600 dark:text-teal-400"><Tag className="h-4 w-4" /> Tech Stack / Tags (Comma separated)</label>
+              <input type="text" value={form.tags} onChange={e => setForm({...form, tags: e.target.value})} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-teal-500" placeholder="e.g. React, Node.js, Tailwind" />
+            </div>
           </div>
         )}
 
-        <div>
-          <label className="mb-2 block text-sm font-medium">{isFreelancer ? 'Gig Description' : 'Description'}</label>
-          <textarea required rows={5} value={form.description} onChange={e => setForm({...form, description: e.target.value})} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary resize-none" placeholder={isFreelancer ? "Describe exactly what the client will get, your tech stack, and delivery time..." : "Describe your item..."} />
-        </div>
+        {!isFreelancer && <div className="flex items-center gap-2"><input type="checkbox" id="negotiable" checked={form.price_negotiable} onChange={e => setForm({...form, price_negotiable: e.target.checked})} className="h-4 w-4 rounded border-border text-primary focus:ring-primary" /><label htmlFor="negotiable" className="text-sm font-medium cursor-pointer">Price is negotiable</label></div>}
 
-        <button type="submit" disabled={saving} className={cn("w-full rounded-xl py-3.5 text-sm font-semibold text-primary-foreground disabled:opacity-50 flex justify-center items-center gap-2", isFreelancer ? "bg-teal-500 hover:bg-teal-600" : "bg-primary")}>
-          {saving ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving...</> : (isFreelancer ? 'Publish Gig' : 'Post Listing')}
-        </button>
+        <div><label className="mb-2 block text-sm font-medium">{isFreelancer ? 'Gig Description' : 'Description'}</label><textarea required rows={5} value={form.description} onChange={e => setForm({...form, description: e.target.value})} className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary resize-none" placeholder={isFreelancer ? "Describe exactly what the client will get, your tech stack, and delivery time..." : "Describe your item..."} /></div>
+
+        <button type="submit" disabled={saving} className={cn("w-full rounded-xl py-3.5 text-sm font-semibold text-primary-foreground disabled:opacity-50 flex justify-center items-center gap-2", isFreelancer ? "bg-teal-500 hover:bg-teal-600" : "bg-primary")}>{saving ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving...</> : (isFreelancer ? 'Publish Gig' : 'Post Listing')}</button>
       </form>
     </div>
   );

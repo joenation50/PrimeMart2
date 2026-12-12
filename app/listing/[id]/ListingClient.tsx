@@ -6,7 +6,7 @@ import { createBrowserSupabase } from '@/lib/supabase-browser';
 import { 
   Loader2, MessageCircle, ShieldCheck, MapPin, ArrowLeft, Heart, 
   Share2, Flag, Star, AlertCircle, Package, Store, Briefcase, 
-  Clock, CheckCircle2, ChevronRight, PlayCircle
+  Clock, CheckCircle2, ChevronRight, PlayCircle, RefreshCcw, Tag
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -32,7 +32,6 @@ export default function ListingClient() {
       const { data: { user } } = await supabase.auth.getUser();
       setCurrentUser(user);
 
-      // SAFE QUERY: Fetching users and joining seller_profiles correctly
       const { data, error } = await supabase
         .from('listings')
         .select(`
@@ -94,7 +93,6 @@ export default function ListingClient() {
   if (errorMsg) return <div className="flex min-h-screen flex-col items-center justify-center px-4 text-center"><AlertCircle className="h-12 w-12 text-red-500 mb-4" /><h1 className="text-xl font-bold text-foreground mb-2">Error</h1><p className="text-red-500 font-mono text-sm max-w-md">{errorMsg}</p></div>;
   if (!listing) return <div className="text-center py-20 text-foreground">Listing not found.</div>;
 
-  // DATA EXTRACTION
   const userData = Array.isArray(listing.users) ? listing.users[0] : listing.users;
   const profile = Array.isArray(userData?.seller_profiles) ? userData.seller_profiles[0] : userData?.seller_profiles;
   
@@ -117,10 +115,7 @@ export default function ListingClient() {
         
         <div className="grid lg:grid-cols-[1fr_380px] gap-8">
           
-          {/* LEFT COLUMN: Images & Details */}
           <div className="space-y-8">
-            
-            {/* HERO IMAGE / GALLERY */}
             <div className="space-y-3">
               <div className="relative aspect-[16/9] md:aspect-[2/1] rounded-[2rem] overflow-hidden bg-secondary border border-border shadow-sm">
                 <Image src={primaryImage} alt={listing.title} fill className="object-cover" priority />
@@ -146,13 +141,11 @@ export default function ListingClient() {
               )}
             </div>
 
-            {/* TITLE & INFO (Mobile View) */}
             <div className="lg:hidden">
               <p className="text-xs font-bold text-primary uppercase tracking-widest mb-2">{listing.category || 'General'}</p>
               <h1 className="text-2xl font-black text-foreground leading-tight mb-4">{listing.title}</h1>
             </div>
 
-            {/* FREELANCER PROFILE CARD */}
             {isFreelancer ? (
               <div className="bg-card border border-border rounded-3xl p-6 shadow-sm">
                 <div className="flex items-start gap-4">
@@ -181,11 +174,7 @@ export default function ListingClient() {
                   </Link>
                 </div>
                 
-                {profile?.bio && (
-                  <p className="text-sm text-foreground mt-4 pt-4 border-t border-border line-clamp-3">
-                    {profile.bio}
-                  </p>
-                )}
+                {profile?.bio && <p className="text-sm text-foreground mt-4 pt-4 border-t border-border line-clamp-3">{profile.bio}</p>}
 
                 {profile?.skills && profile.skills.length > 0 && (
                   <div className="flex flex-wrap gap-2 mt-4">
@@ -206,15 +195,10 @@ export default function ListingClient() {
                     <p className="text-xs text-muted-foreground flex items-center gap-1"><MapPin className="h-3 w-3" /> {profile?.based_city || 'Nigeria'}</p>
                   </div>
                 </div>
-                {storeLink && (
-                  <Link href={storeLink} className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-secondary px-4 py-2 text-xs font-bold hover:bg-secondary/80 transition-colors">
-                    <Store className="h-4 w-4" /> Visit Store
-                  </Link>
-                )}
+                {storeLink && <Link href={storeLink} className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-secondary px-4 py-2 text-xs font-bold hover:bg-secondary/80 transition-colors"><Store className="h-4 w-4" /> Visit Store</Link>}
               </div>
             )}
 
-            {/* TABS / DESCRIPTION */}
             <div className="bg-card border border-border rounded-3xl overflow-hidden shadow-sm">
               <div className="flex border-b border-border">
                 <button onClick={() => setActiveTab('description')} className={cn("flex-1 py-4 text-sm font-bold transition-colors", activeTab === 'description' ? "text-primary border-b-2 border-primary bg-primary/5" : "text-muted-foreground hover:bg-secondary/50")}>
@@ -239,14 +223,10 @@ export default function ListingClient() {
                 )}
               </div>
             </div>
-
           </div>
 
-          {/* RIGHT COLUMN: Sticky Pricing Card (Desktop) */}
           <div className="hidden lg:block">
             <div className="sticky top-24 space-y-4">
-              
-              {/* TITLE & PRICE (Desktop View) */}
               <div className="mb-6">
                 <p className="text-xs font-bold text-primary uppercase tracking-widest mb-2">{listing.category || 'General'}</p>
                 <h1 className="text-3xl font-black text-foreground leading-tight mb-2">{listing.title}</h1>
@@ -262,8 +242,15 @@ export default function ListingClient() {
 
                 {isFreelancer && (
                   <div className="space-y-3 mb-6 bg-secondary/50 p-4 rounded-2xl border border-border">
-                    <div className="flex items-center gap-2 text-sm font-medium"><Clock className="h-4 w-4 text-primary" /> Delivery Time: 3-5 Days</div>
-                    <div className="flex items-center gap-2 text-sm font-medium"><CheckCircle2 className="h-4 w-4 text-primary" /> Unlimited Revisions</div>
+                    {listing.delivery_time && <div className="flex items-center gap-2 text-sm font-medium"><Clock className="h-4 w-4 text-primary" /> Delivery Time: {listing.delivery_time}</div>}
+                    {listing.revisions && <div className="flex items-center gap-2 text-sm font-medium"><RefreshCcw className="h-4 w-4 text-primary" /> {listing.revisions}</div>}
+                    {listing.tags && listing.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 mt-2">
+                        {listing.tags.map((tag: string) => (
+                          <span key={tag} className="px-2 py-1 bg-background border border-border rounded-md text-[10px] font-bold text-muted-foreground flex items-center gap-1"><Tag className="h-3 w-3" /> {tag}</span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -272,10 +259,7 @@ export default function ListingClient() {
                     {startingChat ? <Loader2 className="h-5 w-5 animate-spin" /> : isFreelancer ? <Briefcase className="h-5 w-5" /> : <MessageCircle className="h-5 w-5" />} 
                     {isFreelancer ? 'Hire Me' : 'Message Seller'}
                   </button>
-                  
-                  <button onClick={handleShare} className="w-full flex items-center justify-center gap-2 rounded-xl border border-border py-3 text-sm font-bold hover:bg-secondary transition-colors">
-                    <Share2 className="h-4 w-4" /> Share this {isFreelancer ? 'Gig' : 'Listing'}
-                  </button>
+                  <button onClick={handleShare} className="w-full flex items-center justify-center gap-2 rounded-xl border border-border py-3 text-sm font-bold hover:bg-secondary transition-colors"><Share2 className="h-4 w-4" /> Share this {isFreelancer ? 'Gig' : 'Listing'}</button>
                 </div>
               </div>
 
@@ -291,7 +275,6 @@ export default function ListingClient() {
         </div>
       </div>
 
-      {/* MOBILE STICKY BOTTOM BAR */}
       <div className="lg:hidden fixed bottom-0 left-0 right-0 p-4 bg-background/90 backdrop-blur-xl border-t border-border z-40 flex gap-3 pb-safe">
         <div className="flex flex-col justify-center">
           <span className="text-[10px] font-bold text-muted-foreground uppercase">Price</span>
