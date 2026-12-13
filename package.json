@@ -24,6 +24,7 @@
     "next": "^14.2.35",
     "next-cloudinary": "^6.14.0",
     "next-themes": "^0.3.0",
+    "peerjs": "^1.5.5",
     "react": "^18",
     "react-dom": "^18",
     "react-hook-form": "^7.53.0",

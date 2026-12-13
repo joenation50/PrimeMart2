@@ -52,6 +52,7 @@ export default function ChatRoomPage() {
   const recordingStreamRef = useRef<MediaStream | null>(null);
   const recordingChunksRef = useRef<Blob[]>([]);
   const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const discardRecordingRef = useRef(false);
   
   const [showOptionsMenu, setShowOptionsMenu] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
@@ -142,6 +143,7 @@ export default function ChatRoomPage() {
       const mimeType = chooseAudioMimeType();
       const recorder = new MediaRecorder(stream, mimeType ? { mimeType, audioBitsPerSecond: 64000 } : undefined);
       recordingChunksRef.current = [];
+      discardRecordingRef.current = false;
       recordingStreamRef.current = stream;
       mediaRecorderRef.current = recorder;
       recorder.ondataavailable = event => { if (event.data.size > 0) recordingChunksRef.current.push(event.data); };
@@ -163,6 +165,11 @@ export default function ChatRoomPage() {
       recordingStreamRef.current = null;
       mediaRecorderRef.current = null;
       setIsRecording(false);
+      if (discardRecordingRef.current) {
+        discardRecordingRef.current = false;
+        recordingChunksRef.current = [];
+        return;
+      }
       setUploading(true);
       try {
         const extension = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm';
@@ -180,6 +187,16 @@ export default function ChatRoomPage() {
     recorder.stop();
     if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
     recordingTimerRef.current = null;
+  }
+
+  function cancelVoiceRecording() {
+    const recorder = mediaRecorderRef.current;
+    if (!recorder || recorder.state === 'inactive') return;
+    discardRecordingRef.current = true;
+    if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
+    recordingTimerRef.current = null;
+    recorder.stop();
+    setRecordingSeconds(0);
   }
 
   useEffect(() => () => {
@@ -341,8 +358,13 @@ export default function ChatRoomPage() {
           </div>
           {newMessage.trim() ? (
             <button type="submit" className="h-11 w-11 shrink-0 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-md active:scale-90 transition-transform"><Send className="h-5 w-5 ml-0.5" /></button>
+          ) : isRecording ? (
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={cancelVoiceRecording} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-red-200 bg-white text-red-500 shadow-md transition active:scale-90 dark:border-red-400/20 dark:bg-white/10" aria-label="Cancel voice note"><X className="h-5 w-5" /></button>
+              <button type="button" onClick={stopVoiceRecording} disabled={uploading} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-red-500 text-white shadow-lg shadow-red-500/20 transition active:scale-90 disabled:opacity-50" aria-label="Send voice note"><StopCircle className="h-5 w-5" /></button>
+            </div>
           ) : (
-            <button type="button" onClick={isRecording ? stopVoiceRecording : startVoiceRecording} disabled={uploading} className={cn('flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white shadow-lg transition active:scale-90 disabled:opacity-50', isRecording ? 'bg-red-500 shadow-red-500/20' : 'bg-gradient-to-br from-emerald-500 to-teal-600 shadow-emerald-500/20')} aria-label={isRecording ? 'Stop and send voice note' : 'Record voice note'}>{isRecording ? <StopCircle className="h-5 w-5" /> : <Mic className="h-5 w-5" />}</button>
+            <button type="button" onClick={startVoiceRecording} disabled={uploading} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/20 transition active:scale-90 disabled:opacity-50" aria-label="Record voice note"><Mic className="h-5 w-5" /></button>
           )}
         </form>
         {isRecording && <div className="mx-auto mt-2 flex max-w-4xl items-center gap-2 px-2 text-xs font-bold text-red-500"><span className="h-2 w-2 animate-pulse rounded-full bg-red-500" /> Recording {Math.floor(recordingSeconds / 60).toString().padStart(2, '0')}:{(recordingSeconds % 60).toString().padStart(2, '0')} · Tap stop to send</div>}
