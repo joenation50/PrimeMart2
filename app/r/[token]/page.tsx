@@ -1,57 +1,69 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { Loader2, AlertCircle } from 'lucide-react';
 import Link from 'next/link';
+import { Loader2, AlertCircle } from 'lucide-react';
+import { createBrowserSupabase } from '@/lib/supabase-browser';
 
 export default function ResetProxyPage() {
   const params = useParams();
-  const token = params.token as string;
+  const tokenParam = params.token as string | string[] | undefined;
+  const rawToken = Array.isArray(tokenParam) ? tokenParam[0] : tokenParam;
+
   const [error, setError] = useState<string | null>(null);
+  const startedRef = useRef(false);
 
   useEffect(() => {
-    if (!token) {
+    if (startedRef.current) return;
+    startedRef.current = true;
+
+    if (!rawToken) {
       setError('Invalid reset link.');
       return;
     }
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || window.location.origin).replace(/\/$/, '');
+    (async () => {
+      try {
+        const supabase = createBrowserSupabase();
+        const tokenHash = decodeURIComponent(rawToken);
 
-    if (!supabaseUrl) {
-      setError('Server is not configured. Please contact admin.');
-      return;
-    }
+        const { error: verifyErr } = await supabase.auth.verifyOtp({
+          type: 'recovery',
+          token_hash: tokenHash,
+        });
 
-    try {
-      const decodedToken = decodeURIComponent(token);
-      const verifyUrl = new URL(`${supabaseUrl.replace(/\/$/, '')}/auth/v1/verify`);
-      verifyUrl.searchParams.set('token', decodedToken);
-      verifyUrl.searchParams.set('type', 'recovery');
-      verifyUrl.searchParams.set('redirect_to', `${siteUrl}/reset-password`);
+        if (verifyErr) {
+          const msg = /expired|invalid/i.test(verifyErr.message)
+            ? 'This reset link has expired or already been used. Please ask the admin for a new link.'
+            : verifyErr.message;
+          setError(msg);
+          return;
+        }
 
-      // Give the spinner a moment to render, then redirect
-      const timer = setTimeout(() => {
-        window.location.replace(verifyUrl.toString());
-      }, 150);
-
-      return () => clearTimeout(timer);
-    } catch (e: any) {
-      setError(e?.message || 'Could not process reset link.');
-    }
-  }, [token]);
+        // Session is now active — go straight to the PrimeMart reset form
+        window.location.replace('/reset-password');
+      } catch (e: any) {
+        setError(e?.message || 'Could not verify the reset link.');
+      }
+    })();
+  }, [rawToken]);
 
   if (error) {
     return (
-      <div className="flex min-h-screen items-center justify-center px-4 bg-background">
-        <div className="max-w-md w-full rounded-3xl border border-border bg-card p-8 text-center">
-          <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
-          <h1 className="text-xl font-bold text-foreground mb-2">Invalid Reset Link</h1>
-          <p className="text-sm text-muted-foreground mb-6">{error}</p>
+      <div className="flex min-h-[90vh] items-center justify-center px-4 py-12 bg-background relative overflow-hidden">
+        <div className="absolute top-1/4 left-1/4 h-64 w-64 rounded-full bg-primary/20 blur-[100px]" />
+        <div className="absolute bottom-1/4 right-1/4 h-64 w-64 rounded-full bg-blue-500/20 blur-[100px]" />
+
+        <div className="glass-card relative w-full max-w-md rounded-3xl p-8 text-center border border-border shadow-xl z-10">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-500/10">
+            <AlertCircle className="h-8 w-8 text-red-500" />
+          </div>
+          <h1 className="text-2xl font-black text-foreground mb-2">Link expired or invalid</h1>
+          <p className="text-sm text-muted-foreground mb-6 leading-relaxed">{error}</p>
           <Link
             href="/login"
-            className="inline-flex items-center justify-center rounded-full bg-primary px-6 py-3 text-sm font-bold text-primary-foreground"
+            className="inline-flex items-center justify-center rounded-full bg-primary px-6 py-3 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary/90 transition"
           >
             Back to Login
           </Link>
@@ -61,10 +73,18 @@ export default function ResetProxyPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background">
-      <div className="flex flex-col items-center gap-3">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <p className="text-sm text-muted-foreground">Verifying your reset link…</p>
+    <div className="flex min-h-[90vh] items-center justify-center px-4 py-12 bg-background relative overflow-hidden">
+      <div className="absolute top-1/4 left-1/4 h-64 w-64 rounded-full bg-primary/20 blur-[100px]" />
+      <div className="absolute bottom-1/4 right-1/4 h-64 w-64 rounded-full bg-blue-500/20 blur-[100px]" />
+
+      <div className="glass-card relative w-full max-w-md rounded-3xl p-8 text-center border border-border shadow-xl z-10">
+        <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+        <h1 className="text-xl font-black text-foreground mb-2">Verifying your reset link…</h1>
+        <p className="text-sm text-muted-foreground">
+          Please wait while we securely confirm your PrimeMart account.
+        </p>
       </div>
     </div>
   );

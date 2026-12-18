@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import {
-  ArrowLeft, Link2, Loader2, CheckCircle2, AlertCircle, Copy, Info, Share2,
+  ArrowLeft, Link2, Loader2, CheckCircle2, AlertCircle,
+  Copy, Info, Share2,
 } from 'lucide-react';
 
 export default function AdminResetLinkPage() {
@@ -34,7 +35,11 @@ export default function AdminResetLinkPage() {
       if (!res.ok || data.error) {
         setError(data.error || 'Failed to generate link.');
       } else {
-        setResult(data);
+        setResult({
+          cleanLink: data.cleanLink || data.actionLink || '',
+          actionLink: data.actionLink || '',
+          email: data.email || email,
+        });
       }
     } catch {
       setError('Network error. Check your connection and try again.');
@@ -135,6 +140,9 @@ export default function AdminResetLinkPage() {
               placeholder="theuser@example.com"
               className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary transition"
             />
+            <p className="text-xs text-muted-foreground mt-1">
+              Must match the email the user signed up with.
+            </p>
           </div>
 
           <button

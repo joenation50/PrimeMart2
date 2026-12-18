@@ -1,15 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import {
+  Lock, Loader2, CheckCircle2, AlertCircle, ArrowRight, ArrowLeft,
+} from 'lucide-react';
 import { createBrowserSupabase } from '@/lib/supabase-browser';
-import { Lock, Loader2, CheckCircle2, AlertCircle, ArrowRight, ArrowLeft } from 'lucide-react';
 
 type Stage = 'checking' | 'form' | 'no-session' | 'success';
 
 export default function ResetPasswordPage() {
-  const router = useRouter();
   const [stage, setStage] = useState<Stage>('checking');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -24,21 +24,36 @@ export default function ResetPasswordPage() {
 
     async function init() {
       try {
-        // 1. Handle PKCE ?code= if present
         const url = new URL(window.location.href);
         const code = url.searchParams.get('code');
+
+        // PKCE flow
         if (code) {
           await supabase.auth.exchangeCodeForSession(code).catch(() => null);
         }
 
-        // 2. Check for an existing recovery/session
+        // Manual hash flow fallback (#access_token=...&refresh_token=...&type=recovery)
+        const hash = window.location.hash.substring(1);
+        if (hash) {
+          const hashParams = new URLSearchParams(hash);
+          const accessToken = hashParams.get('access_token');
+          const refreshToken = hashParams.get('refresh_token');
+          const type = hashParams.get('type');
+          if (accessToken && refreshToken && type === 'recovery') {
+            await supabase.auth
+              .setSession({ access_token: accessToken, refresh_token: refreshToken })
+              .catch(() => null);
+          }
+        }
+
+        // Check existing session
         const { data: { session } } = await supabase.auth.getSession();
         if (session && !cancelled) {
           setStage('form');
           return;
         }
 
-        // 3. Listen for PASSWORD_RECOVERY event fired by SDK when it parses the hash
+        // Listen for recovery session event
         const { data: { subscription } } = supabase.auth.onAuthStateChange((event, sess) => {
           if (cancelled) return;
           if (event === 'PASSWORD_RECOVERY' || (event === 'SIGNED_IN' && sess)) {
@@ -47,12 +62,11 @@ export default function ResetPasswordPage() {
         });
         unsubscribe = () => subscription.unsubscribe();
 
-        // 4. If still checking after 3s, the link was invalid
         timeoutId = setTimeout(() => {
           if (!cancelled) {
             setStage((s) => (s === 'checking' ? 'no-session' : s));
           }
-        }, 3000);
+        }, 2500);
       } catch {
         if (!cancelled) setStage('no-session');
       }
@@ -87,7 +101,7 @@ export default function ResetPasswordPage() {
 
     if (updErr) {
       const msg = /expired|invalid|session/i.test(updErr.message)
-        ? 'This reset link has expired or already been used. Ask admin for a new one.'
+        ? 'This reset link has expired or already been used. Ask the admin for a new link.'
         : updErr.message;
       setError(msg);
       setLoading(false);
@@ -98,37 +112,42 @@ export default function ResetPasswordPage() {
     setStage('success');
     setTimeout(() => {
       window.location.href = '/marketplace';
-    }, 2000);
+    }, 1800);
   }
 
-  // --- CHECKING ---
   if (stage === 'checking') {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-sm text-muted-foreground">Verifying your reset link…</p>
+      <div className="flex min-h-[90vh] items-center justify-center px-4 py-12 bg-background relative overflow-hidden">
+        <div className="absolute top-1/4 left-1/4 h-64 w-64 rounded-full bg-primary/20 blur-[100px]" />
+        <div className="absolute bottom-1/4 right-1/4 h-64 w-64 rounded-full bg-blue-500/20 blur-[100px]" />
+        <div className="glass-card relative w-full max-w-md rounded-3xl p-8 text-center border border-border shadow-xl z-10">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          </div>
+          <h1 className="text-xl font-black text-foreground mb-2">Verifying your reset link…</h1>
+          <p className="text-sm text-muted-foreground">Please wait a moment.</p>
         </div>
       </div>
     );
   }
 
-  // --- NO VALID SESSION ---
   if (stage === 'no-session') {
     return (
-      <div className="flex min-h-[90vh] items-center justify-center px-4 bg-background">
-        <div className="glass-card w-full max-w-md rounded-3xl p-8 text-center border border-border">
+      <div className="flex min-h-[90vh] items-center justify-center px-4 py-12 bg-background relative overflow-hidden">
+        <div className="absolute top-1/4 left-1/4 h-64 w-64 rounded-full bg-primary/20 blur-[100px]" />
+        <div className="absolute bottom-1/4 right-1/4 h-64 w-64 rounded-full bg-blue-500/20 blur-[100px]" />
+
+        <div className="glass-card relative w-full max-w-md rounded-3xl p-8 text-center border border-border shadow-xl z-10">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-500/10">
             <AlertCircle className="h-8 w-8 text-red-500" />
           </div>
           <h1 className="text-2xl font-black text-foreground mb-2">Link expired or invalid</h1>
-          <p className="text-sm text-muted-foreground mb-6">
-            This password reset link has expired, already been used, or is malformed.
-            Please ask the admin for a new link.
+          <p className="text-sm text-muted-foreground mb-6 leading-relaxed">
+            This password reset link has expired, already been used, or is malformed. Please ask the admin for a new link.
           </p>
           <Link
             href="/login"
-            className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-bold text-primary-foreground"
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary/90 transition"
           >
             <ArrowLeft className="h-4 w-4" /> Back to Login
           </Link>
@@ -137,23 +156,26 @@ export default function ResetPasswordPage() {
     );
   }
 
-  // --- SUCCESS ---
   if (stage === 'success') {
     return (
-      <div className="flex min-h-[90vh] items-center justify-center px-4 bg-background">
-        <div className="glass-card w-full max-w-md rounded-3xl p-8 text-center border border-border">
+      <div className="flex min-h-[90vh] items-center justify-center px-4 py-12 bg-background relative overflow-hidden">
+        <div className="absolute top-1/4 left-1/4 h-64 w-64 rounded-full bg-primary/20 blur-[100px]" />
+        <div className="absolute bottom-1/4 right-1/4 h-64 w-64 rounded-full bg-blue-500/20 blur-[100px]" />
+
+        <div className="glass-card relative w-full max-w-md rounded-3xl p-8 text-center border border-border shadow-xl z-10">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-500/10">
             <CheckCircle2 className="h-8 w-8 text-green-500" />
           </div>
           <h1 className="text-2xl font-black text-foreground">Password Updated!</h1>
-          <p className="text-sm text-muted-foreground mt-2">Redirecting you to PrimeMart…</p>
+          <p className="text-sm text-muted-foreground mt-2">
+            Redirecting you to PrimeMart…
+          </p>
           <Loader2 className="h-5 w-5 animate-spin text-primary mx-auto mt-4" />
         </div>
       </div>
     );
   }
 
-  // --- FORM ---
   return (
     <div className="flex min-h-[90vh] items-center justify-center px-4 py-12 relative overflow-hidden bg-background">
       <div className="absolute top-1/4 left-1/4 h-64 w-64 rounded-full bg-primary/20 blur-[100px]" />
@@ -214,7 +236,8 @@ export default function ResetPasswordPage() {
             disabled={loading || !password || !confirmPassword}
             className="w-full flex items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary/90 disabled:opacity-50 transition"
           >
-            {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : 'Update Password'} <ArrowRight className="h-4 w-4" />
+            {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : 'Update Password'}
+            <ArrowRight className="h-4 w-4" />
           </button>
         </form>
       </div>

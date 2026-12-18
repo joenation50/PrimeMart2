@@ -10,16 +10,16 @@ export function RecoveryGuard() {
   const handledRef = useRef(false);
 
   useEffect(() => {
+    if (pathname === '/reset-password') return;
+    if (pathname?.startsWith('/r/')) return;
     if (handledRef.current) return;
-    if (pathname === '/reset-password') return; // already there
 
     const supabase = createBrowserSupabase();
 
-    // 1. Immediate URL check — recovery hash OR PKCE code
-    const hash = window.location.hash || '';
+    const hash = typeof window !== 'undefined' ? window.location.hash || '' : '';
     const hasRecoveryHash = hash.includes('type=recovery');
-    const urlParams = new URL(window.location.href).searchParams;
-    const code = urlParams.get('code');
+    const urlParams = typeof window !== 'undefined' ? new URL(window.location.href).searchParams : null;
+    const code = urlParams?.get('code') || null;
 
     if (hasRecoveryHash || code) {
       handledRef.current = true;
@@ -28,7 +28,6 @@ export function RecoveryGuard() {
       return;
     }
 
-    // 2. Listen for PASSWORD_RECOVERY event fired by the SDK after parsing the hash
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (handledRef.current) return;
       if (event === 'PASSWORD_RECOVERY') {
