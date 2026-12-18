@@ -24,15 +24,14 @@ export default function ResetPasswordPage() {
 
     async function init() {
       try {
+        // Handle PKCE ?code=
         const url = new URL(window.location.href);
         const code = url.searchParams.get('code');
-
-        // PKCE flow
         if (code) {
           await supabase.auth.exchangeCodeForSession(code).catch(() => null);
         }
 
-        // Manual hash flow fallback (#access_token=...&refresh_token=...&type=recovery)
+        // Handle implicit hash (#access_token=...&type=recovery)
         const hash = window.location.hash.substring(1);
         if (hash) {
           const hashParams = new URLSearchParams(hash);
@@ -46,14 +45,14 @@ export default function ResetPasswordPage() {
           }
         }
 
-        // Check existing session
+        // Check for existing session
         const { data: { session } } = await supabase.auth.getSession();
         if (session && !cancelled) {
           setStage('form');
           return;
         }
 
-        // Listen for recovery session event
+        // Listen for auth events
         const { data: { subscription } } = supabase.auth.onAuthStateChange((event, sess) => {
           if (cancelled) return;
           if (event === 'PASSWORD_RECOVERY' || (event === 'SIGNED_IN' && sess)) {
@@ -62,11 +61,12 @@ export default function ResetPasswordPage() {
         });
         unsubscribe = () => subscription.unsubscribe();
 
+        // 6 second timeout for slow networks
         timeoutId = setTimeout(() => {
           if (!cancelled) {
             setStage((s) => (s === 'checking' ? 'no-session' : s));
           }
-        }, 2500);
+        }, 6000);
       } catch {
         if (!cancelled) setStage('no-session');
       }

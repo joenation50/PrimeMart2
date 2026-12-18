@@ -4,16 +4,6 @@ import { createServerSupabase } from '@/lib/supabase';
 
 export const dynamic = 'force-dynamic';
 
-function extractTokenFromActionLink(link?: string): string {
-  if (!link) return '';
-  try {
-    const url = new URL(link);
-    return url.searchParams.get('token') || url.searchParams.get('token_hash') || '';
-  } catch {
-    return '';
-  }
-}
-
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => null);
@@ -22,40 +12,29 @@ export async function POST(req: Request) {
     }
     const email = body.email.trim().toLowerCase();
 
-    // 1. Verify admin
+    // 1. Admin check
     const supabase = await createServerSupabase();
     const { data: { user }, error: authErr } = await supabase.auth.getUser();
-    if (authErr || !user) {
-      return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
-    }
+    if (authErr || !user) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
 
-    const { data: profile } = await supabase
-      .from('users')
-      .select('role')
-      .eq('id', user.id)
-      .single();
+    const { data: profile } = await supabase.from('users').select('role').eq('id', user.id).single();
+    if (profile?.role !== 'admin') return NextResponse.json({ error: 'Admin only.' }, { status: 403 });
 
-    if (profile?.role !== 'admin') {
-      return NextResponse.json({ error: 'Admin only.' }, { status: 403 });
-    }
-
-    // 2. Service role key
+    // 2. Service key
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!serviceKey) {
       return NextResponse.json(
-        { error: 'Server is missing SUPABASE_SERVICE_ROLE_KEY. Add it in Render environment variables.' },
+        { error: 'Server is missing SUPABASE_SERVICE_ROLE_KEY.' },
         { status: 500 }
       );
     }
 
     // 3. Admin client
-    const admin = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      serviceKey,
-      { auth: { autoRefreshToken: false, persistSession: false } }
-    );
+    const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
 
-    // 4. Generate recovery link (no email sent)
+    // 4. Generate the recovery link
     const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://primemartapp.name.ng').replace(/\/$/, '');
     const redirectTo = `${siteUrl}/reset-password`;
 
@@ -77,25 +56,19 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Could not generate a link. Try again.' }, { status: 500 });
     }
 
-    // 5. Extract token (snake_case is what Supabase SDK actually returns)
     const props = data.properties as unknown as {
       action_link?: string;
       hashed_token?: string;
-      redirect_to?: string;
     };
 
     const actionLink = props.action_link || '';
-    const hashedToken = props.hashed_token || extractTokenFromActionLink(actionLink);
-    const actualRedirect = props.redirect_to || redirectTo;
-
-    if (!hashedToken && !actionLink) {
-      return NextResponse.json({ error: 'Supabase did not return a valid token.' }, { status: 500 });
+    if (!actionLink) {
+      return NextResponse.json({ error: 'Supabase did not return a valid link.' }, { status: 500 });
     }
 
-    // 6. Build clean PrimeMart link
-    const cleanLink = hashedToken
-      ? `${siteUrl}/r/${encodeURIComponent(hashedToken)}`
-      : actionLink;
+    // 5. Encode action_link in a PrimeMart-branded short URL
+    const encoded = Buffer.from(actionLink, 'utf-8').toString('base64url');
+    const cleanLink = `${siteUrl}/r/${encoded}`;
 
     return NextResponse.json({
       success: true,
@@ -103,7 +76,6 @@ export async function POST(req: Request) {
       actionLink,
       email,
       redirectTo,
-      actualRedirect,
       expiresIn: '~1 hour',
     });
   } catch (err: any) {
