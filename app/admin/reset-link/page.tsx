@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft, Link2, Loader2, CheckCircle2, AlertCircle,
-  Copy, Info, Share2,
+  Copy, Info, Share2, AlertTriangle, RefreshCw,
 } from 'lucide-react';
 
 export default function AdminResetLinkPage() {
@@ -18,8 +18,7 @@ export default function AdminResetLinkPage() {
   } | null>(null);
   const [copied, setCopied] = useState<'link' | 'message' | null>(null);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function generate() {
     setLoading(true);
     setError(null);
     setResult(null);
@@ -46,6 +45,11 @@ export default function AdminResetLinkPage() {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    await generate();
   }
 
   async function copyToClipboard(text: string): Promise<boolean> {
@@ -81,7 +85,7 @@ export default function AdminResetLinkPage() {
 
   async function copyWhatsAppMessage() {
     if (!result) return;
-    const msg = `Hi! Here's your PrimeMart password reset link. Open it, set a new password, and log in. The link expires in about 1 hour:\n\n${result.cleanLink}`;
+    const msg = `Hi! Here's your PrimeMart password reset link. Open it, tap "Continue to Reset Password", and set a new password. This link works only once:\n\n${result.cleanLink}`;
     const ok = await copyToClipboard(msg);
     if (ok) {
       setCopied('message');
@@ -121,6 +125,22 @@ export default function AdminResetLinkPage() {
           </p>
         </div>
 
+        {/* CRITICAL WARNING */}
+        <div className="mb-6 flex items-start gap-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 p-4 text-amber-600 dark:text-amber-400">
+          <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
+          <div className="text-xs font-medium leading-relaxed space-y-1">
+            <p className="font-black text-sm">Do NOT open the link yourself</p>
+            <p className="opacity-90">
+              Each link is <strong>single-use</strong>. If you open it to test it, the token is used up
+              and the user will see <em>"Link expired or invalid"</em>.
+            </p>
+            <p className="opacity-90">
+              To test, generate a separate link for a test account. Otherwise,
+              just generate → copy → send — never tap the link.
+            </p>
+          </div>
+        </div>
+
         {error && (
           <div className="mb-4 flex items-start gap-2 rounded-xl bg-red-500/10 p-4 text-red-500 border border-red-500/20">
             <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
@@ -156,19 +176,28 @@ export default function AdminResetLinkPage() {
 
         {result && (
           <div className="mt-6 bg-green-500/5 border border-green-500/30 rounded-3xl p-6 space-y-4 animate-in fade-in slide-in-from-bottom-2">
-            <div className="flex items-center gap-2 text-green-600">
-              <CheckCircle2 className="h-5 w-5" />
-              <p className="font-bold">Link Generated</p>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-green-600">
+                <CheckCircle2 className="h-5 w-5" />
+                <p className="font-bold">Link Generated</p>
+              </div>
+              <button
+                onClick={generate}
+                disabled={loading}
+                className="flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-[11px] font-bold text-foreground hover:bg-secondary transition disabled:opacity-50"
+              >
+                {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+                New Link
+              </button>
             </div>
 
             <div className="flex items-start gap-2 rounded-xl bg-blue-500/10 border border-blue-500/20 p-3 text-blue-600 dark:text-blue-400">
               <Info className="h-4 w-4 shrink-0 mt-0.5" />
               <div className="text-xs font-medium leading-relaxed space-y-1">
                 <p className="font-bold">Send this to {result.email}</p>
-                <p className="opacity-80">The link expires in ~1 hour. Generate a fresh one if it stops working.</p>
+                <p className="opacity-80">The link expires in ~1 hour and works once. Generate a fresh one if it stops working.</p>
                 <p className="opacity-80">
-                  ⚠️ <strong>Don&apos;t click it yourself</strong> — it will sign you in as the user.
-                  Test in a private/incognito window if needed.
+                  ⚠️ <strong>Don&apos;t click it yourself.</strong> Copy it and paste it into WhatsApp.
                 </p>
               </div>
             </div>
