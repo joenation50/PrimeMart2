@@ -12,7 +12,7 @@ export async function POST(req: Request) {
     }
     const email = body.email.trim().toLowerCase();
 
-    // 1. Verify the caller is an admin (server-verified, never trust client)
+    // 1. Verify the caller is an admin
     const supabase = await createServerSupabase();
     const { data: { user }, error: authErr } = await supabase.auth.getUser();
     if (authErr || !user) {
@@ -38,14 +38,14 @@ export async function POST(req: Request) {
       );
     }
 
-    // 3. Admin client (bypasses RLS, generates links without sending email)
+    // 3. Admin client
     const admin = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       serviceKey,
       { auth: { autoRefreshToken: false, persistSession: false } }
     );
 
-    // 4. Generate the recovery link (NO email is sent by Supabase)
+    // 4. Generate the recovery link
     const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://primemartapp.name.ng').replace(/\/$/, '');
     const redirectTo = `${siteUrl}/reset-password`;
 
@@ -63,17 +63,33 @@ export async function POST(req: Request) {
       );
     }
 
-    if (!data?.properties?.actionLink) {
+    if (!data?.properties) {
       return NextResponse.json({ error: 'Could not generate a link. Try again.' }, { status: 500 });
     }
 
-    // 5. Detect redirect fallback (Supabase silently strips unknown redirects)
-    const actualRedirect = (data.properties as any).redirect_to || redirectTo;
+    // 5. Read BOTH camelCase and snake_case safely (Supabase SDK quirk)
+    const props = data.properties as unknown as {
+      action_link?: string;
+      actionLink?: string;
+      redirect_to?: string;
+      redirectTo?: string;
+    };
+
+    const actionLink = props.action_link || props.actionLink || '';
+    const actualRedirect = props.redirect_to || props.redirectTo || redirectTo;
+
+    if (!actionLink) {
+      return NextResponse.json(
+        { error: 'Supabase did not return a valid link. Check your project settings.' },
+        { status: 500 }
+      );
+    }
+
     const redirectMatched = actualRedirect === redirectTo;
 
     return NextResponse.json({
       success: true,
-      actionLink: data.properties.actionLink,
+      actionLink,
       email,
       redirectTo,
       actualRedirect,
