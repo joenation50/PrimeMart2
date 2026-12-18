@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import {
-  ArrowLeft, Link2, Loader2, CheckCircle2, AlertCircle, Copy, Info, Share2, AlertTriangle,
+  ArrowLeft, Link2, Loader2, CheckCircle2, AlertCircle, Copy, Info, Share2,
 } from 'lucide-react';
 
 export default function AdminResetLinkPage() {
@@ -11,11 +11,9 @@ export default function AdminResetLinkPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{
+    cleanLink: string;
     actionLink: string;
     email: string;
-    redirectTo?: string;
-    actualRedirect?: string;
-    redirectMatched?: boolean;
   } | null>(null);
   const [copied, setCopied] = useState<'link' | 'message' | null>(null);
 
@@ -51,7 +49,7 @@ export default function AdminResetLinkPage() {
         await navigator.clipboard.writeText(text);
         return true;
       }
-    } catch { /* fall through to legacy */ }
+    } catch { /* fall through */ }
     try {
       const ta = document.createElement('textarea');
       ta.value = text;
@@ -69,7 +67,7 @@ export default function AdminResetLinkPage() {
 
   async function copyLink() {
     if (!result) return;
-    const ok = await copyToClipboard(result.actionLink);
+    const ok = await copyToClipboard(result.cleanLink);
     if (ok) {
       setCopied('link');
       setTimeout(() => setCopied(null), 2000);
@@ -78,7 +76,7 @@ export default function AdminResetLinkPage() {
 
   async function copyWhatsAppMessage() {
     if (!result) return;
-    const msg = `Hi! Here's your PrimeMart password reset link. Open it, set a new password, and log in. The link expires soon, so please use it right away:\n\n${result.actionLink}`;
+    const msg = `Hi! Here's your PrimeMart password reset link. Open it, set a new password, and log in. The link expires in about 1 hour:\n\n${result.cleanLink}`;
     const ok = await copyToClipboard(msg);
     if (ok) {
       setCopied('message');
@@ -88,7 +86,7 @@ export default function AdminResetLinkPage() {
 
   async function shareLink() {
     if (!result) return;
-    const message = `Hi! Here's your PrimeMart password reset link:\n\n${result.actionLink}`;
+    const message = `Hi! Here's your PrimeMart password reset link:\n\n${result.cleanLink}`;
     if (typeof navigator !== 'undefined' && (navigator as any).share) {
       try {
         await (navigator as any).share({ title: 'PrimeMart password reset', text: message });
@@ -137,9 +135,6 @@ export default function AdminResetLinkPage() {
               placeholder="theuser@example.com"
               className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary transition"
             />
-            <p className="text-xs text-muted-foreground mt-1">
-              Must match the email the user signed up with.
-            </p>
           </div>
 
           <button
@@ -165,31 +160,13 @@ export default function AdminResetLinkPage() {
                 <p className="opacity-80">The link expires in ~1 hour. Generate a fresh one if it stops working.</p>
                 <p className="opacity-80">
                   ⚠️ <strong>Don&apos;t click it yourself</strong> — it will sign you in as the user.
-                  Test in a private/incognito window if you need to verify.
+                  Test in a private/incognito window if needed.
                 </p>
               </div>
             </div>
 
-            {result.redirectMatched === false && (
-              <div className="flex items-start gap-2 rounded-xl bg-amber-500/10 border border-amber-500/20 p-3 text-amber-600 dark:text-amber-400">
-                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-                <div className="text-xs font-medium leading-relaxed">
-                  <p className="font-bold">Redirect URL was rewritten by Supabase</p>
-                  <p className="mt-1 opacity-80">
-                    Requested: <code className="break-all">{result.redirectTo}</code>
-                  </p>
-                  <p className="opacity-80">
-                    Actual: <code className="break-all">{result.actualRedirect}</code>
-                  </p>
-                  <p className="mt-1 opacity-80">
-                    Add <code>https://primemartapp.name.ng/**</code> to Supabase → Authentication → URL Configuration.
-                  </p>
-                </div>
-              </div>
-            )}
-
             <div className="rounded-xl bg-background border border-border p-3 font-mono text-[11px] break-all text-foreground max-h-32 overflow-y-auto">
-              {result.actionLink}
+              {result.cleanLink}
             </div>
 
             <div className="grid grid-cols-3 gap-2">

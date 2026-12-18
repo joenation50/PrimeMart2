@@ -15,21 +15,12 @@ export async function POST(req: Request) {
     // 1. Verify the caller is an admin
     const supabase = await createServerSupabase();
     const { data: { user }, error: authErr } = await supabase.auth.getUser();
-    if (authErr || !user) {
-      return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
-    }
+    if (authErr || !user) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
 
-    const { data: profile } = await supabase
-      .from('users')
-      .select('role')
-      .eq('id', user.id)
-      .single();
+    const { data: profile } = await supabase.from('users').select('role').eq('id', user.id).single();
+    if (profile?.role !== 'admin') return NextResponse.json({ error: 'Admin only.' }, { status: 403 });
 
-    if (profile?.role !== 'admin') {
-      return NextResponse.json({ error: 'Admin only.' }, { status: 403 });
-    }
-
-    // 2. Ensure the service role key exists
+    // 2. Ensure service role key exists
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!serviceKey) {
       return NextResponse.json(
@@ -39,11 +30,9 @@ export async function POST(req: Request) {
     }
 
     // 3. Admin client
-    const admin = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      serviceKey,
-      { auth: { autoRefreshToken: false, persistSession: false } }
-    );
+    const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
 
     // 4. Generate the recovery link
     const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://primemartapp.name.ng').replace(/\/$/, '');
@@ -67,7 +56,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Could not generate a link. Try again.' }, { status: 500 });
     }
 
-    // 5. Read BOTH camelCase and snake_case safely (Supabase SDK quirk)
+    // 5. Read both camelCase and snake_case (Supabase SDK quirk)
     const props = data.properties as unknown as {
       action_link?: string;
       actionLink?: string;
@@ -85,15 +74,25 @@ export async function POST(req: Request) {
       );
     }
 
-    const redirectMatched = actualRedirect === redirectTo;
+    // 6. Build the CLEAN PrimeMart-branded short link
+    let cleanLink = actionLink; // fallback if parsing fails
+    try {
+      const verifyUrl = new URL(actionLink);
+      const token = verifyUrl.searchParams.get('token') || verifyUrl.searchParams.get('hashed_token') || '';
+      if (token) {
+        cleanLink = `${siteUrl}/r/${encodeURIComponent(token)}`;
+      }
+    } catch {
+      // Keep the raw link if parsing fails
+    }
 
     return NextResponse.json({
       success: true,
-      actionLink,
+      actionLink,      // raw Supabase link (for backup/debugging)
+      cleanLink,       // PrimeMart-branded link (this is what the admin sends)
       email,
       redirectTo,
       actualRedirect,
-      redirectMatched,
       expiresIn: '~1 hour',
     });
   } catch (err: any) {
