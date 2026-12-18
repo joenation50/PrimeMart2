@@ -1,8 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { createBrowserSupabase } from '@/lib/supabase-browser';
-import { Loader2, CheckCircle2, XCircle, ExternalLink, AlertCircle, RefreshCw, Check, X, CreditCard } from 'lucide-react';
+import { 
+  Loader2, CheckCircle2, XCircle, ExternalLink, AlertCircle, 
+  RefreshCw, Check, X, CreditCard, Link2, ChevronRight,
+} from 'lucide-react';
 import Image from 'next/image';
 import { approvePayment, rejectPayment } from './actions';
 import { cn } from '@/lib/utils';
@@ -87,7 +91,7 @@ export default function AdminDashboard() {
 
   return (
     <div>
-      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-4">
         <h1 className="text-2xl font-bold text-foreground">Admin Center</h1>
         
         <div className="flex bg-secondary p-1 rounded-xl w-fit">
@@ -105,6 +109,25 @@ export default function AdminDashboard() {
           </button>
         </div>
       </div>
+
+      {/* QUICK ACTION: Password Reset Link */}
+      <Link
+        href="/admin/reset-link"
+        className="mb-6 flex items-center justify-between rounded-2xl border border-border bg-card p-4 hover:border-primary/40 hover:bg-secondary/30 transition-all group"
+      >
+        <div className="flex items-center gap-3">
+          <div className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">
+            <Link2 className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="font-bold text-sm text-foreground">Generate Password Reset Link</p>
+            <p className="text-xs text-muted-foreground">
+              Send a one-time link the user opens to set a new password
+            </p>
+          </div>
+        </div>
+        <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
+      </Link>
       
       {errorMsg && (
         <div className="mb-6 flex items-center gap-2 rounded-xl bg-red-500/10 p-4 text-red-500 border border-red-500/20">

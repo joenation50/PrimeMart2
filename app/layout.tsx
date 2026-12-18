@@ -6,13 +6,14 @@ import { ThemeProvider } from '@/components/theme-provider';
 import { GlobalLayout } from '@/components/global-layout';
 import { PWAInstallBanner } from '@/components/pwa-install-banner';
 import { CallProvider } from '@/components/call-provider';
+import { RecoveryGuard } from '@/components/recovery-guard';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
 export const metadata: Metadata = {
   ...baseMetadata(),
-  manifest: '/manifest.json', // <-- Must be here
+  manifest: '/manifest.json',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -20,6 +21,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <body className={`${inter.variable} font-sans antialiased`}>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
+          {/* Catches any stray recovery tokens that land on the wrong page */}
+          <RecoveryGuard />
+
           <CallProvider>
             <GlobalLayout>
               {children}
