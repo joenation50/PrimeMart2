@@ -7,6 +7,7 @@ import { GlobalLayout } from '@/components/global-layout';
 import { PWAInstallBanner } from '@/components/pwa-install-banner';
 import { CallProvider } from '@/components/call-provider';
 import { RecoveryGuard } from '@/components/recovery-guard';
+import { OnboardingTour } from '@/components/onboarding-tour';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
@@ -21,7 +22,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <body className={`${inter.variable} font-sans antialiased`}>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
-          {/* Catches any stray recovery tokens that land on the wrong page */}
           <RecoveryGuard />
 
           <CallProvider>
@@ -30,10 +30,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </GlobalLayout>
 
             <PWAInstallBanner />
+            <OnboardingTour />
           </CallProvider>
         </ThemeProvider>
 
-        {/* Service Worker Script */}
         <script
           dangerouslySetInnerHTML={{
             __html: `

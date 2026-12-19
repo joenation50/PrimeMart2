@@ -14,6 +14,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { formatPrice } from '@/lib/format';
 import { toggleFavorite, trackView } from '@/actions/social';
+import { SellerBadges } from '@/components/seller-badges';
 import { cn } from '@/lib/utils';
 
 const haptic = () => {
@@ -332,7 +333,6 @@ export default function ListingClient() {
   const sellerName = profile?.business_name || userData?.name || 'Seller';
   const sellerLogo = profile?.logo_url;
   const isVerified = userData?.verification_level === 'verified';
-  const isTopSeller = Number(userData?.rating_avg) >= 4.5 && Number(userData?.rating_count) >= 10;
   const storeLink = userData?.store_slug ? `/store/${userData.store_slug}` : userData?.seller_code ? `/store/${userData.seller_code}` : null;
   const portfolioLink = userData?.store_slug ? `/pro/${userData.store_slug}` : `/pro/${userData?.seller_code || userData?.id}`;
 
@@ -509,7 +509,7 @@ export default function ListingClient() {
               </div>
             </div>
 
-            {/* ==== SELLER CARD ==== */}
+            {/* ==== SELLER CARD (with SellerBadges component) ==== */}
             <div className="min-w-0 rounded-3xl border border-border bg-card p-4 sm:p-5 shadow-sm">
               <div className="flex min-w-0 items-start gap-3">
                 <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-primary/20 bg-secondary">
@@ -520,34 +520,20 @@ export default function ListingClient() {
                   <h3 className="flex flex-wrap items-center gap-1.5 text-base font-bold text-foreground">
                     <span className="break-words">{sellerName}</span>
                     {isVerified && <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />}
-                    {isTopSeller && <Award className="h-4 w-4 shrink-0 text-amber-500" />}
                   </h3>
                   <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
                     <MapPin className="h-3 w-3 shrink-0" /> <span className="truncate">{profile?.based_city || 'Nigeria'}</span>
                     {isOnline && <><span className="mx-1">·</span><span className="text-green-500 font-bold">Online</span></>}
                   </p>
 
-                  {/* Trust badges row */}
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {isVerified && (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
-                        <ShieldCheck className="h-3 w-3" /> Verified
-                      </span>
-                    )}
-                    {isTopSeller && (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
-                        <Award className="h-3 w-3" /> Top Seller
-                      </span>
-                    )}
-                    <span className="inline-flex items-center gap-1 rounded-md bg-green-500/10 px-2 py-0.5 text-[10px] font-bold text-green-600 dark:text-green-400">
-                      <Zap className="h-3 w-3" /> Fast Responder
-                    </span>
-                    {memberSince && (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
-                        <Clock className="h-3 w-3" /> Since {memberSince}
-                      </span>
-                    )}
-                  </div>
+                  {/* ✨ Role-aware trust badges (component handles Verified, Top Rated, Trusted, Power Seller, Fast Responder, New Seller, Rising Star) */}
+                  <SellerBadges
+                    user={userData}
+                    listingCount={sellerListingCount}
+                    size="sm"
+                    max={4}
+                    className="mt-2.5"
+                  />
                 </div>
               </div>
 
@@ -662,7 +648,7 @@ export default function ListingClient() {
               <div className="min-w-0 p-4 sm:p-6">
                 {activeTab === 'description' && (
                   <div className="min-w-0 space-y-5">
-                    <div className="break-words whitespace-pre-wrap text-[15px] leading-relaxed text-foreground overflow-wrap-anywhere">
+                    <div className="break-words whitespace-pre-wrap text-[15px] leading-relaxed text-foreground">
                       {listing.description || 'No description provided.'}
                     </div>
 
