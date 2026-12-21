@@ -1,123 +1,126 @@
-import type { LucideIcon } from 'lucide-react';
-import {
-  ShieldCheck, Award, Zap, TrendingUp, Sparkles, Star, Crown,
-} from 'lucide-react';
+// lib/badges.ts
+// PrimeMart seller badge computation — Wave 1
+// Pure function, no side effects. Works client or server.
 
-export type SellerBadge = {
-  id: string;
+export type SellerBadgeType =
+  | 'verified'
+  | 'top_rated'
+  | 'trusted'
+  | 'power_seller'
+  | 'fast_responder'
+  | 'new_seller'
+  | 'rising_star';
+
+export interface SellerBadge {
+  type: SellerBadgeType;
   label: string;
-  icon: LucideIcon;
-  color: string;      // text color class
-  bg: string;         // background color class
-  border: string;     // border color class
+  emoji: string;
   description: string;
-};
+  color: string;   // tailwind text class
+  bg: string;      // tailwind bg class
+  border: string;  // tailwind border class
+}
 
-const isWithin = (dateString: string | null | undefined, ms: number): boolean => {
-  if (!dateString) return false;
-  return Date.now() - new Date(dateString).getTime() < ms;
-};
-
-const DAY = 24 * 60 * 60 * 1000;
-
-export function getSellerBadges(user: any, listingCount = 0): SellerBadge[] {
+/**
+ * Compute badges for a seller based on their user record + listing count.
+ * `user` is the row from public.users (must include verification_level,
+ * rating_avg, rating_count, created_at, last_active_at).
+ * Returns badges in display order (most prestigious first).
+ */
+export function getSellerBadges(user: any, listingCount: number = 0): SellerBadge[] {
   if (!user) return [];
+
   const badges: SellerBadge[] = [];
 
-  const ratingAvg = Number(user.rating_avg) || 0;
-  const ratingCount = Number(user.rating_count) || 0;
-  const isVerified = user.verification_level === 'verified';
-  const isActiveToday = isWithin(user.last_active_at, DAY);
-  const isNew = isWithin(user.created_at, 30 * DAY);
+  const verified = user.verification_level === 'verified';
+  const rating = Number(user.rating_avg) || 0;
+  const count = Number(user.rating_count) || 0;
+  const createdAt = user.created_at ? new Date(user.created_at).getTime() : Date.now();
+  const isNew = Date.now() - createdAt < 30 * 24 * 60 * 60 * 1000;
+  const lastActive = user.last_active_at ? new Date(user.last_active_at).getTime() : 0;
+  const activeRecently = lastActive > 0 && Date.now() - lastActive < 24 * 60 * 60 * 1000;
 
-  // 1. Verified
-  if (isVerified) {
+  if (verified) {
     badges.push({
-      id: 'verified',
+      type: 'verified',
       label: 'Verified',
-      icon: ShieldCheck,
-      color: 'text-primary',
-      bg: 'bg-primary/10',
-      border: 'border-primary/20',
-      description: 'This account has been reviewed and approved by the PrimeMart admin team.',
+      emoji: '✅',
+      description: 'Identity confirmed by PrimeMart.',
+      color: 'text-green-500',
+      bg: 'bg-green-500/10',
+      border: 'border-green-500/20',
     });
   }
 
-  // 2. Top Rated
-  if (ratingAvg >= 4.5 && ratingCount >= 10) {
+  if (rating >= 4.7 && count >= 50) {
     badges.push({
-      id: 'top-rated',
-      label: 'Top Rated',
-      icon: Award,
-      color: 'text-amber-500',
-      bg: 'bg-amber-500/10',
-      border: 'border-amber-500/20',
-      description: `Rated ${ratingAvg.toFixed(1)}★ by ${ratingCount} buyers — consistently excellent service.`,
-    });
-  }
-
-  // 3. Trusted Seller
-  if (ratingAvg >= 4.7 && ratingCount >= 50) {
-    badges.push({
-      id: 'trusted',
+      type: 'trusted',
       label: 'Trusted',
-      icon: Crown,
+      emoji: '💜',
+      description: 'Rated 4.7+ from 50+ customers. One of our most reliable sellers.',
       color: 'text-purple-500',
       bg: 'bg-purple-500/10',
       border: 'border-purple-500/20',
-      description: `A highly-rated seller with ${ratingCount}+ positive reviews. Buy with confidence.`,
     });
   }
 
-  // 4. Power Seller
-  if (listingCount >= 10 && ratingAvg >= 4) {
+  if (rating >= 4.5 && count >= 10) {
     badges.push({
-      id: 'power',
+      type: 'top_rated',
+      label: 'Top Rated',
+      emoji: '⭐',
+      description: 'Consistently high ratings from 10+ customers.',
+      color: 'text-amber-500',
+      bg: 'bg-amber-500/10',
+      border: 'border-amber-500/20',
+    });
+  }
+
+  if (listingCount >= 10 && rating >= 4) {
+    badges.push({
+      type: 'power_seller',
       label: 'Power Seller',
-      icon: TrendingUp,
+      emoji: '⚡',
+      description: '10+ active listings and a 4.0+ average rating.',
       color: 'text-emerald-500',
       bg: 'bg-emerald-500/10',
       border: 'border-emerald-500/20',
-      description: `${listingCount} active listings — a serious seller with a full catalog.`,
     });
   }
 
-  // 5. Fast Responder
-  if (isActiveToday && !isNew) {
+  if (activeRecently && !isNew) {
     badges.push({
-      id: 'fast',
+      type: 'fast_responder',
       label: 'Fast Responder',
-      icon: Zap,
+      emoji: '🚀',
+      description: 'Active in the last 24 hours — quick to reply.',
       color: 'text-blue-500',
       bg: 'bg-blue-500/10',
       border: 'border-blue-500/20',
-      description: 'Usually replies to messages within an hour.',
     });
   }
 
-  // 6. New Seller
-  if (isNew) {
+  if (isNew && rating >= 4.5 && count >= 3 && count <= 9) {
     badges.push({
-      id: 'new',
-      label: 'New Seller',
-      icon: Sparkles,
-      color: 'text-pink-500',
-      bg: 'bg-pink-500/10',
-      border: 'border-pink-500/20',
-      description: 'Recently joined PrimeMart — be one of their first customers.',
-    });
-  }
-
-  // 7. Rising Star (new + good early traction)
-  if (isNew && ratingAvg >= 4.5 && ratingCount >= 3 && ratingCount < 10) {
-    badges.push({
-      id: 'rising',
+      type: 'rising_star',
       label: 'Rising Star',
-      icon: Star,
+      emoji: '🌟',
+      description: 'New seller with fast-growing great ratings.',
       color: 'text-orange-500',
       bg: 'bg-orange-500/10',
       border: 'border-orange-500/20',
-      description: `Early success — ${ratingAvg.toFixed(1)}★ rating from ${ratingCount} reviews.`,
+    });
+  }
+
+  if (isNew) {
+    badges.push({
+      type: 'new_seller',
+      label: 'New Seller',
+      emoji: '🌸',
+      description: 'Joined PrimeMart within the last 30 days.',
+      color: 'text-pink-500',
+      bg: 'bg-pink-500/10',
+      border: 'border-pink-500/20',
     });
   }
 
