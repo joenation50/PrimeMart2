@@ -1,104 +1,167 @@
 'use client';
 
-import { useState } from 'react';
-import { cn } from '@/lib/utils';
-import { getSellerBadges, type SellerBadge } from '@/lib/badges';
+import { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
+import { createBrowserSupabase } from '@/lib/supabase-browser';
+import { cn } from '@/lib/utils';
 
-type Props = {
-  user: any;
+type BadgeType =
+  | 'verified'
+  | 'top_rated'
+  | 'trusted'
+  | 'power_seller'
+  | 'fast_responder'
+  | 'new_seller'
+  | 'rising_star';
+
+interface Badge {
+  type: BadgeType;
+  label: string;
+  emoji: string;
+  description: string;
+  color: string;
+  bg: string;
+  border: string;
+}
+
+function computeBadges(user: any, listingCount: number): Badge[] {
+  if (!user) return [];
+  const badges: Badge[] = [];
+
+  const verified = user.verification_level === 'verified';
+  const rating = Number(user.rating_avg) || 0;
+  const count = Number(user.rating_count) || 0;
+  const createdAt = user.created_at ? new Date(user.created_at).getTime() : Date.now();
+  const isNew = Date.now() - createdAt < 30 * 24 * 60 * 60 * 1000;
+  const lastActive = user.last_active_at ? new Date(user.last_active_at).getTime() : 0;
+  const activeRecently = lastActive > 0 && Date.now() - lastActive < 24 * 60 * 60 * 1000;
+
+  if (verified)
+    badges.push({
+      type: 'verified', label: 'Verified', emoji: '✅',
+      description: 'Identity confirmed by PrimeMart.',
+      color: 'text-green-500', bg: 'bg-green-500/10', border: 'border-green-500/20',
+    });
+
+  if (rating >= 4.7 && count >= 50)
+    badges.push({
+      type: 'trusted', label: 'Trusted', emoji: '💜',
+      description: 'Rated 4.7+ from 50+ customers. One of our most reliable sellers.',
+      color: 'text-purple-500', bg: 'bg-purple-500/10', border: 'border-purple-500/20',
+    });
+
+  if (rating >= 4.5 && count >= 10)
+    badges.push({
+      type: 'top_rated', label: 'Top Rated', emoji: '⭐',
+      description: 'Consistently high ratings from 10+ customers.',
+      color: 'text-amber-500', bg: 'bg-amber-500/10', border: 'border-amber-500/20',
+    });
+
+  if (listingCount >= 10 && rating >= 4)
+    badges.push({
+      type: 'power_seller', label: 'Power Seller', emoji: '⚡',
+      description: '10+ active listings and a 4.0+ average rating.',
+      color: 'text-emerald-500', bg: 'bg-emerald-500/10', border: 'border-emerald-500/20',
+    });
+
+  if (activeRecently && !isNew)
+    badges.push({
+      type: 'fast_responder', label: 'Fast Responder', emoji: '🚀',
+      description: 'Active in the last 24 hours — quick to reply.',
+      color: 'text-blue-500', bg: 'bg-blue-500/10', border: 'border-blue-500/20',
+    });
+
+  if (isNew && rating >= 4.5 && count >= 3 && count <= 9)
+    badges.push({
+      type: 'rising_star', label: 'Rising Star', emoji: '🌟',
+      description: 'New seller with fast-growing great ratings.',
+      color: 'text-orange-500', bg: 'bg-orange-500/10', border: 'border-orange-500/20',
+    });
+
+  if (isNew)
+    badges.push({
+      type: 'new_seller', label: 'New Seller', emoji: '🌸',
+      description: 'Joined PrimeMart within the last 30 days.',
+      color: 'text-pink-500', bg: 'bg-pink-500/10', border: 'border-pink-500/20',
+    });
+
+  return badges;
+}
+
+interface SellerBadgesProps {
+  user?: any;
+  seller?: any;
   listingCount?: number;
-  size?: 'sm' | 'md' | 'lg';
-  max?: number;
-  showTooltip?: boolean;
   className?: string;
-};
+}
 
-export function SellerBadges({
-  user,
-  listingCount = 0,
-  size = 'sm',
-  max,
-  showTooltip = true,
-  className,
-}: Props) {
-  const [activeBadge, setActiveBadge] = useState<SellerBadge | null>(null);
+export function SellerBadges({ user, seller, listingCount, className }: SellerBadgesProps) {
+  const sellerUser = user || seller;
+  const [count, setCount] = useState<number>(listingCount ?? 0);
+  const [activeBadge, setActiveBadge] = useState<Badge | null>(null);
 
-  const badges = getSellerBadges(user, listingCount);
+  useEffect(() => {
+    if (listingCount !== undefined) return;
+    if (!sellerUser?.id) return;
+
+    const supabase = createBrowserSupabase();
+    supabase
+      .from('listings')
+      .select('*', { count: 'exact', head: true })
+      .eq('seller_id', sellerUser.id)
+      .eq('status', 'active')
+      .then(({ count: c }: any) => setCount(c || 0));
+  }, [sellerUser?.id, listingCount]);
+
+  const badges = computeBadges(sellerUser, count);
   if (badges.length === 0) return null;
 
-  const visible = max ? badges.slice(0, max) : badges;
-  const extra = max && badges.length > max ? badges.length - max : 0;
-
-  const sizeClasses = {
-    sm: { pill: 'px-2 py-0.5 text-[10px] gap-1', icon: 'h-3 w-3' },
-    md: { pill: 'px-2.5 py-1 text-[11px] gap-1.5', icon: 'h-3.5 w-3.5' },
-    lg: { pill: 'px-3 py-1.5 text-xs gap-1.5', icon: 'h-4 w-4' },
-  }[size];
+  const haptic = () => {
+    if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(10);
+  };
 
   return (
     <>
       <div className={cn('flex flex-wrap items-center gap-1.5', className)}>
-        {visible.map((badge) => {
-          const Icon = badge.icon;
-          return (
-            <button
-              key={badge.id}
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (showTooltip) setActiveBadge(badge);
-              }}
-              className={cn(
-                'inline-flex items-center rounded-full border font-bold transition-transform active:scale-95',
-                badge.bg,
-                badge.border,
-                badge.color,
-                sizeClasses.pill
-              )}
-            >
-              <Icon className={sizeClasses.icon} />
-              {badge.label}
-            </button>
-          );
-        })}
-        {extra > 0 && (
-          <span className={cn(
-            'inline-flex items-center rounded-full border border-border bg-secondary font-bold text-muted-foreground',
-            sizeClasses.pill
-          )}>
-            +{extra}
-          </span>
-        )}
+        {badges.map((b) => (
+          <button
+            key={b.type}
+            onClick={() => { haptic(); setActiveBadge(b); }}
+            className={cn(
+              'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider border transition-all active:scale-95',
+              b.bg, b.color, b.border
+            )}
+          >
+            <span>{b.emoji}</span>
+            <span>{b.label}</span>
+          </button>
+        ))}
       </div>
 
-      {/* Tooltip modal */}
       {activeBadge && (
         <div
-          className="fixed inset-0 z-[300] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in"
+          className="fixed inset-0 z-[400] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in"
           onClick={() => setActiveBadge(null)}
         >
           <div
             className="w-full max-w-sm rounded-3xl border border-border bg-card p-6 shadow-2xl animate-in zoom-in-95"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-3 mb-4">
+            <div className="flex items-start justify-between mb-4">
               <div className={cn(
-                'grid h-12 w-12 shrink-0 place-items-center rounded-2xl border',
-                activeBadge.bg,
-                activeBadge.border
+                'flex h-14 w-14 items-center justify-center rounded-2xl text-3xl',
+                activeBadge.bg, activeBadge.border, 'border'
               )}>
-                <activeBadge.icon className={cn('h-6 w-6', activeBadge.color)} />
+                {activeBadge.emoji}
               </div>
               <button
                 onClick={() => setActiveBadge(null)}
-                className="rounded-full p-2 hover:bg-secondary"
+                className="rounded-full p-2 hover:bg-secondary transition-colors"
               >
-                <X className="h-4 w-4 text-muted-foreground" />
+                <X className="h-4 w-4" />
               </button>
             </div>
-            <h3 className={cn('text-lg font-black mb-1', activeBadge.color)}>
+            <h3 className={cn('text-xl font-black mb-1', activeBadge.color)}>
               {activeBadge.label}
             </h3>
             <p className="text-sm text-muted-foreground leading-relaxed">
@@ -110,3 +173,5 @@ export function SellerBadges({
     </>
   );
 }
+
+export default SellerBadges;
