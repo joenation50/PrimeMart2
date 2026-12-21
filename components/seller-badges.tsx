@@ -92,10 +92,19 @@ interface SellerBadgesProps {
   user?: any;
   seller?: any;
   listingCount?: number;
+  size?: 'sm' | 'md' | 'lg';
+  max?: number;
   className?: string;
 }
 
-export function SellerBadges({ user, seller, listingCount, className }: SellerBadgesProps) {
+export function SellerBadges({
+  user,
+  seller,
+  listingCount,
+  size = 'md',
+  max,
+  className,
+}: SellerBadgesProps) {
   const sellerUser = user || seller;
   const [count, setCount] = useState<number>(listingCount ?? 0);
   const [activeBadge, setActiveBadge] = useState<Badge | null>(null);
@@ -113,8 +122,17 @@ export function SellerBadges({ user, seller, listingCount, className }: SellerBa
       .then(({ count: c }: any) => setCount(c || 0));
   }, [sellerUser?.id, listingCount]);
 
-  const badges = computeBadges(sellerUser, count);
-  if (badges.length === 0) return null;
+  const allBadges = computeBadges(sellerUser, count);
+  if (allBadges.length === 0) return null;
+
+  const shownBadges = max ? allBadges.slice(0, max) : allBadges;
+  const hiddenCount = max ? Math.max(0, allBadges.length - shownBadges.length) : 0;
+
+  const sizeClasses = {
+    sm: { pill: 'px-2 py-0.5 text-[9px] gap-0.5', emoji: 'text-[10px]' },
+    md: { pill: 'px-2.5 py-1 text-[10px] gap-1', emoji: 'text-xs' },
+    lg: { pill: 'px-3 py-1.5 text-xs gap-1.5', emoji: 'text-sm' },
+  }[size];
 
   const haptic = () => {
     if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(10);
@@ -123,19 +141,28 @@ export function SellerBadges({ user, seller, listingCount, className }: SellerBa
   return (
     <>
       <div className={cn('flex flex-wrap items-center gap-1.5', className)}>
-        {badges.map((b) => (
+        {shownBadges.map((b) => (
           <button
             key={b.type}
             onClick={() => { haptic(); setActiveBadge(b); }}
             className={cn(
-              'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider border transition-all active:scale-95',
+              'inline-flex items-center rounded-full font-black uppercase tracking-wider border transition-all active:scale-95',
+              sizeClasses.pill,
               b.bg, b.color, b.border
             )}
           >
-            <span>{b.emoji}</span>
+            <span className={sizeClasses.emoji}>{b.emoji}</span>
             <span>{b.label}</span>
           </button>
         ))}
+        {hiddenCount > 0 && (
+          <button
+            onClick={() => { haptic(); setActiveBadge(allBadges[shownBadges.length]); }}
+            className="inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wider border border-border bg-secondary text-muted-foreground active:scale-95"
+          >
+            +{hiddenCount}
+          </button>
+        )}
       </div>
 
       {activeBadge && (
@@ -149,8 +176,8 @@ export function SellerBadges({ user, seller, listingCount, className }: SellerBa
           >
             <div className="flex items-start justify-between mb-4">
               <div className={cn(
-                'flex h-14 w-14 items-center justify-center rounded-2xl text-3xl',
-                activeBadge.bg, activeBadge.border, 'border'
+                'flex h-14 w-14 items-center justify-center rounded-2xl text-3xl border',
+                activeBadge.bg, activeBadge.border
               )}>
                 {activeBadge.emoji}
               </div>
